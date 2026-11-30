@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Мои алмазы</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <style>
 :root{
   --bg:#eef1f6; --card:#ffffff; --fg:#17202e; --muted:#667085; --line:#e2e6ee;
-  --gem:#14b8c9; --plus:#15803d; --minus:#b42318; --soft:#e8f1ff;
+  --gem:#14b8c9; --accent:#2563eb; --plus:#15803d; --minus:#b42318; --soft:#e8f1ff;
 }
 :root[data-theme="dark"]{
   --bg:#0f141c; --card:#18202b; --fg:#e8edf5; --muted:#93a0b4; --line:#273242;
-  --gem:#3fd3e2; --plus:#4ade80; --minus:#f97066; --soft:#1c2a40; color-scheme:dark}
+  --gem:#3fd3e2; --accent:#7aa7ff; --plus:#4ade80; --minus:#f97066; --soft:#1c2a40; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   padding:16px max(16px,env(safe-area-inset-left)) calc(32px + env(safe-area-inset-bottom))}
@@ -23,7 +23,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-app
 .who{color:var(--muted);font-size:14px}
 .num{font-size:52px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .num span{color:var(--gem)}
-h2{margin:0;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+h2{margin:0;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
 .row{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding-block:8px;border-top:1px solid var(--line)}
 .week+.row{border-top:0}
 .row .t{min-width:0}
@@ -61,9 +61,19 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
 .modal .btns{display:flex;gap:8px}
 .modal .btns button{flex:1;font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 12px;cursor:pointer}
 .modal .go{background:var(--gem);color:#fff} .modal .no{background:var(--line);color:var(--fg)}
-details.earn summary{cursor:pointer;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);list-style:none}
-details.earn summary::-webkit-details-marker{display:none}
-details.earn summary::after{content:' ▾'} details.earn[open] summary::after{content:' ▴'}
+details.fold>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+details.fold>summary::-webkit-details-marker{display:none}
+.chev{flex:none;width:34px;height:34px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center}
+.chev::before{content:'';width:9px;height:9px;border-right:3px solid var(--accent);border-bottom:3px solid var(--accent);transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+details[open]>summary .chev::before{transform:translateY(2px) rotate(-135deg)}
+.cnt{font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0}
+.qa{border-top:1px solid var(--line)}
+details.card.fold{display:block}
+details.card.fold[open]>summary{margin-bottom:10px}
+.qa>summary{padding-block:10px;font-weight:600}
+.qa .chev{width:26px;height:26px}
+.qa .chev::before{width:7px;height:7px;border-width:0 2.5px 2.5px 0}
+.qa p{margin:0 0 12px;font-size:14px;color:var(--muted)}
 .rbtn[disabled]{background:var(--line);color:var(--muted);cursor:default}
 .pend{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px}
 .pend button{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:9px;padding:6px 10px;cursor:pointer;white-space:nowrap}
@@ -209,7 +219,7 @@ details.earn summary::after{content:' ▾'} details.earn[open] summary::after{co
     }
 
     if (d.earn && d.earn.length) {
-      h += '<details class="card earn"><summary>За что сколько алмазов</summary>';
+      h += '<details class="card fold"><summary><h2>За что сколько алмазов</h2><span class="chev"></span></summary>';
       d.earn.forEach(function(x){
         h += '<div class="row"><span class="t">' + esc(x.name) + (x.note ? '<br><span class="desc">' + esc(x.note) + '</span>' : '') +
              '</span><span class="v p">+' + x.amount + '</span></div>';
@@ -249,7 +259,7 @@ details.earn summary::after{content:' ▾'} details.earn[open] summary::after{co
       h += '</div></div>';
     }
 
-    h += '<div class="card"><h2>За что начислено</h2>';
+    h += '<details class="card fold"><summary><h2>За что начислено' + (d.history.length ? ' <span class="cnt">· ' + d.history.length + '</span>' : '') + '</h2><span class="chev"></span></summary>';
     if (!d.history.length) h += '<div class="empty">Пока начислений нет. Сдай ДЗ в чат клуба с хэштегом, например #дз_урок1, и алмазы появятся здесь.</div>';
     var last = null;
     d.history.forEach(function(x){
@@ -258,10 +268,15 @@ details.earn summary::after{content:' ▾'} details.earn[open] summary::after{co
       var amt = x.status === 'cancelled' ? '0' : (x.amount > 0 ? '+' : x.amount < 0 ? '−' : '') + Math.abs(x.amount);
       h += '<div class="row"><span class="t">' + title + '</span><span class="v ' + (x.amount < 0 ? 'm' : 'p') + '">' + amt + '</span></div>';
     });
-    h += '</div>';
+    h += '</details>';
 
-    if (d.rules && d.rules.length) {
-      h += '<div class="card"><h2>Правила</h2><ul>' + d.rules.map(function(r){ return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div>';
+    if ((d.faq && d.faq.length) || (d.rules && d.rules.length)) {
+      h += '<details class="card fold"><summary><h2>Правила: вопросы и ответы</h2><span class="chev"></span></summary><div>';
+      (d.faq || []).forEach(function(x){
+        h += '<details class="qa fold"><summary><span>' + esc(x.q) + '</span><span class="chev"></span></summary><p>' + esc(x.a) + '</p></details>';
+      });
+      if (d.rules && d.rules.length) h += '<ul style="margin-top:10px">' + d.rules.map(function(r){ return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>';
+      h += '</div></details>';
     }
     if (d.support) h += '<button class="sup" id="sup">💬 Поддержка: задать вопрос</button>';
     root.innerHTML = h;
