@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Мои алмазы</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="config.js?v=4"></script>
+<script src="config.js?v=5"></script>
 <style>
 :root{
   --bg:#eef1f6; --card:#ffffff; --fg:#17202e; --muted:#667085; --line:#e2e6ee;
@@ -113,19 +113,26 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
       if (!ok) return;
       act('&action=mark&task=' + encodeURIComponent(name), function(d){
         if (d.result && d.result.ok) { toast('Принято! +' + d.result.amount + ' 💎'); haptic(); }
+        else if (d.result && d.result.reason === 'closed') toast('Кнопка работает только во время эфира');
         else toast('Уже отмечено');
       });
     });
   }
-  var WHY = { balance:'Не хватает алмазов', no_slots:'Места на этот месяц закончились', already:'Эту награду ты уже брала в этом месяце' };
+  var WHY = { balance:'Не хватает алмазов', no_slots:'Все места в этом месяце заняты', already:'Эту награду ты уже брала в этом месяце', got:'Эта награда у тебя уже есть' };
   function redeem(r){
-    confirmBox('Обменять ' + r.price + ' 💎 на «' + r.name + '»?\n\nСразу откроется чат с Олей с готовым сообщением. Обязательно нажми «Отправить», иначе Оля не узнает о заявке. Отменить можно в течение 24 часов.', function(ok){
+    var q = r.instant
+      ? 'Обменять ' + r.price + ' 💎 на «' + r.name + '»?\n\nСразу после обмена откроется бот, и урок придёт тебе в сообщения. Этот обмен отменить нельзя.'
+      : 'Обменять ' + r.price + ' 💎 на «' + r.name + '»?\n\nСразу откроется чат с Олей с готовым сообщением. Обязательно нажми «Отправить», иначе Оля не узнает о заявке. Отменить можно в течение 24 часов.';
+    confirmBox(q, function(ok){
       if (!ok) return;
       act('&action=redeem&reward=' + encodeURIComponent(r.name), function(d){
         var x = d.result || {};
         if (!x.ok) { toast(WHY[x.reason] || 'Не получилось. Попробуй ещё раз.'); return; }
         haptic();
-        if (x.link) {
+        if (x.instant) {
+          toast('Готово! −' + x.price + ' 💎. Открываю урок');
+          openLink(x.link);
+        } else if (x.link) {
           toast('Готово! −' + x.price + ' 💎. Отправь Оле сообщение');
           openLink(x.link);
         } else {
@@ -143,7 +150,7 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
       });
     });
   }
-  var PER = { once:'', week:' на этой неделе', month:' в этом месяце', none:'' };
+  var PER = { once:'', day:' сегодня', week:' на этой неделе', month:' в этом месяце', none:'' };
 
   function render(d){
     if (!d.ok) {
@@ -169,9 +176,10 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
     if (d.tasks && d.tasks.length) {
       h += '<div class="card"><h2>Отметить</h2><div id="tasks">';
       d.tasks.forEach(function(t, i){
-        var note = t.period === 'none' ? 'за каждый' : t.available
-          ? (t.limit > 1 ? 'можно ещё ' + (t.limit - t.used) + PER[t.period] : (t.period === 'once' ? 'засчитывается один раз' : 'один раз' + PER[t.period]))
-          : (t.period === 'once' ? '✓ уже засчитано' : '✓ засчитано' + PER[t.period]);
+        var note = t.done ? (t.period === 'once' ? '✓ уже засчитано' : '✓ засчитано' + PER[t.period])
+          : t.open === false ? (t.next ? 'кнопка откроется ' + t.next : 'кнопка работает только во время эфира')
+          : t.period === 'none' ? 'за каждый'
+          : (t.limit > 1 ? 'можно ещё ' + (t.limit - t.used) + PER[t.period] : (t.period === 'once' ? 'засчитывается один раз' : 'один раз' + PER[t.period]));
         h += '<button class="task" data-i="' + i + '"' + (t.available ? '' : ' disabled') + '>' +
              '<span class="tn">' + esc(t.name) + '<small>' + note + '</small></span>' +
              '<span class="ta">+' + t.amount + '</span></button>';
@@ -185,13 +193,13 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
         var pct = r.price > 0 ? Math.max(0, Math.min(100, Math.round(d.balance / r.price * 100))) : 100;
         var state = r.state || (d.balance >= r.price ? 'can' : 'need');
         var line = state === 'can' ? '<button class="rbtn" data-r="' + i + '">Обменять</button>'
-          : state === 'no_slots' ? '<div class="state wait">Места на этот месяц закончились</div>'
+          : state === 'no_slots' ? '<div class="state wait">Все места в этом месяце заняты</div>'
           : state === 'already' ? '<div class="state ok">✓ Уже взяла в этом месяце</div>'
+          : state === 'got' ? '<div class="state ok">✓ Уже у тебя</div>'
           : '<div class="state wait">Осталось ' + (r.price - d.balance) + ' 💎</div>';
         h += '<div class="reward"><div class="top"><span class="name">' + esc(r.name) + '</span><span class="price">' + r.price + ' 💎</span></div>' +
              (r.desc ? '<div class="desc">' + esc(r.desc) + '</div>' : '') +
-             '<div class="bar"><i style="width:' + pct + '%"></i></div>' + line +
-             (state === 'can' && r.left != null ? '<div class="desc">Осталось мест в этом месяце: ' + r.left + '</div>' : '') + '</div>';
+             '<div class="bar"><i style="width:' + pct + '%"></i></div>' + line + '</div>';
       });
       h += '</div></div>';
     }

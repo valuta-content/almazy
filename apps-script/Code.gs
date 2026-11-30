@@ -11,50 +11,53 @@ const SH = {
   rewards: 'Награды',
   rules: 'Правила',
   settings: 'Настройки',
-  bonus: 'Бонус за ноябрь',
 };
 
 const LOG_HEADER = ['Дата', 'Участница', 'За что', 'Алмазы', 'Сумма вручную', 'Уточнение (видит участница)', 'Статус обмена (ЗАЯВКА / ОТМЕНА / ВЫПОЛНЕНО)', 'Служебное (не трогать)'];
 const LOG_COLS = LOG_HEADER.length;
 const CANCEL_HOURS = 24;
 
-// Задания. «Как засчитывается»: ХЭШТЕГ (сообщение в чате с хэштегом), РИЛС (ссылка на рилс в ветке из «Настроек»),
-// КНОПКА (участница отмечает сама в приложении), ВРУЧНУЮ (строку вписывают в «Начисления»).
-// «Как часто»: ОДИН РАЗ (за всё время), В НЕДЕЛЮ (пн–вс), В МЕСЯЦ, БЕЗ ЛИМИТА. «Сколько раз» — сколько начислений за период.
-// ДЗ к новым урокам (#дз_урок5, #дз_урок6 …) распознаются сами: строка «ДЗ к уроку N» появляется автоматически.
-const TASK_HEADER = ['За что', 'Алмазы', 'Как засчитывается (ХЭШТЕГ / РИЛС / КНОПКА / ВРУЧНУЮ)', 'Как часто (ОДИН РАЗ / В НЕДЕЛЮ / В МЕСЯЦ / БЕЗ ЛИМИТА)', 'Сколько раз за период', 'Хэштеги (через запятую)'];
+// Задания. «Как засчитывается»: ХЭШТЕГ (сообщение в чате с хэштегом), РИЛС (ссылка на рилс или пост в ветке из «Настроек»),
+// СТОРИС (альбом из 5+ скринов с хэштегом), КНОПКА (участница отмечает сама в приложении), ВРУЧНУЮ (строку вписывают в «Начисления»).
+// «Как часто»: ОДИН РАЗ (за всё время), В ДЕНЬ, В НЕДЕЛЮ (пн–вс), В МЕСЯЦ, БЕЗ ЛИМИТА. «Сколько раз» — сколько начислений за период.
+// ДЗ к новым урокам (#дз_урок6, #дз_урок7 …) распознаются сами: строка «ДЗ к уроку N» появляется автоматически.
+const TASK_HEADER = ['За что', 'Алмазы', 'Как засчитывается (ХЭШТЕГ / РИЛС / СТОРИС / КНОПКА / ВРУЧНУЮ)', 'Как часто (ОДИН РАЗ / В ДЕНЬ / В НЕДЕЛЮ / В МЕСЯЦ / БЕЗ ЛИМИТА)', 'Сколько раз за период', 'Хэштеги (через запятую)'];
+const REELS_TASK = 'Рилс или пост во «Взаимном активе»';
 const TASK_ROWS = [
   ['ДЗ к уроку 1', 20, 'ХЭШТЕГ', 'ОДИН РАЗ', 1, '#дз_урок1'],
   ['ДЗ к уроку 2', 20, 'ХЭШТЕГ', 'ОДИН РАЗ', 1, '#дз_урок2'],
   ['ДЗ к уроку 3', 20, 'ХЭШТЕГ', 'ОДИН РАЗ', 1, '#дз_урок3'],
   ['ДЗ к уроку 4', 20, 'ХЭШТЕГ', 'ОДИН РАЗ', 1, '#дз_урок4'],
+  ['ДЗ к уроку 5', 20, 'ХЭШТЕГ', 'ОДИН РАЗ', 1, '#дз_урок5'],
   ['Итоги недели', 10, 'ХЭШТЕГ', 'В НЕДЕЛЮ', 1, '#разбор'],
-  ['Отчёт месяца', 20, 'ХЭШТЕГ', 'В МЕСЯЦ', 1, '#отчет_месяца'],
+  ['Отчёт месяца', 10, 'ХЭШТЕГ', 'В МЕСЯЦ', 1, '#отчет_месяца'],
   ['Эфир', 10, 'КНОПКА', 'В МЕСЯЦ', 1, ''],
-  ['Рилс во «Взаимном активе»', 2, 'РИЛС', 'БЕЗ ЛИМИТА', '', ''],
-  ['Бонус за ноябрь', 80, 'ВРУЧНУЮ', 'ОДИН РАЗ', 1, ''],
+  [REELS_TASK, 2, 'РИЛС', 'БЕЗ ЛИМИТА', '', ''],
+  ['Сторис (5+ скринов одним альбомом)', 2, 'СТОРИС', 'В ДЕНЬ', 1, '#сторис'],
   ['Другое (сумма вручную)', 0, 'ВРУЧНУЮ', '', '', ''],
 ];
 
-const REWARD_HEADER = ['Награда', 'Алмазы', 'Описание', 'Мест в месяц на весь клуб', 'Сколько раз в месяц одной участнице'];
+const REWARD_HEADER = ['Награда', 'Алмазы', 'Описание', 'Мест в месяц на весь клуб (пусто = без лимита, участницы не видят)', 'Сколько раз в месяц одной участнице', 'Только один раз за всё время (ДА / НЕТ)', 'Ссылка после обмена (если есть — откроется она, а не чат с Олей)'];
 const REWARD_ROWS = [
-  ['Проверка домашнего задания', 100, 'Оля лично проверит и прокомментирует твоё ДЗ', 10, 1],
-  ['Персональная обратная связь', 300, 'Рекомендации Оли по твоей конкретной работе', 5, 1],
-  ['Консультация от Оли', 500, 'Индивидуальная помощь по блогу, контенту или стратегии', 3, 1],
+  ['Урок по ИИ', 150, 'Доп. урок: как запускать рекламу с ИИ-агентом. Приходит сразу после обмена', '', '', 'ДА', ''],
+  ['Личный разбор аккаунта', 300, 'Оля разберёт твой аккаунт и даст рекомендации', 5, 1, 'НЕТ', ''],
+  ['Консультация от Оли', 500, 'Индивидуальная помощь по блогу, контенту или стратегии', 3, 1, 'НЕТ', ''],
 ];
 
 const RULE_ROWS = [
-  ['ДЗ к уроку — 20 💎. Сдай ДЗ в ветке «Общение» с хэштегом урока, например #дз_урок2.'],
-  ['Итоги недели — 10 💎. Отчёт с хэштегом #разбор, раз в неделю.'],
-  ['Отчёт месяца — 20 💎. Хэштег #отчет_месяца, раз в месяц.'],
-  ['Эфир — 10 💎. Нажми «Отметить» в этом приложении, раз в месяц.'],
-  ['Рилс — 2 💎 за каждый рилс, который ты кидаешь в ветку «Взаимный актив».'],
+  ['ДЗ к уроку — 20 💎. Сдай ДЗ в чат клуба с хэштегом урока, например #дз_урок6. ДЗ к прошлым урокам тоже засчитываются.'],
+  ['Итоги недели — 10 💎. Хэштег #разбор, раз в неделю.'],
+  ['Отчёт месяца — 10 💎. Хэштег #отчет_месяца, раз в месяц.'],
+  ['Эфир — 10 💎. Нажми «Эфир» в этом приложении во время эфира.'],
+  ['Рилс, пост или карусель — 2 💎 за каждую ссылку в ветке «Взаимный актив».'],
+  ['Сторис — 2 💎 раз в день: отправь 5 или больше скринов сторис одним альбомом с хэштегом #сторис.'],
   ['Алмазы приходят сами в течение 5 минут. Если забыла хэштег, просто допиши его в сообщение.'],
-  ['Обменять алмазы можно здесь, кнопкой у награды. Передумала — отмени обмен в течение 24 часов.'],
-  ['За полученную награду алмазы не возвращаются. Если не смогла прийти или награду не выдали — напиши в «Поддержку».'],
+  ['Обменять алмазы можно здесь, кнопкой у награды. Разбор и консультацию можно отменить в течение 24 часов. Урок по ИИ приходит сразу, его обмен не отменяется.'],
+  ['За полученную награду алмазы не возвращаются. Если награду не выдали — напиши в «Поддержку».'],
   ['После окончания подписки алмазы хранятся 30 дней.'],
 ];
 
+const EFIR_SETTING = 'Эфир: когда работает кнопка (например 18.12 19:00-23:00, несколько через ;)';
 const SETTINGS_ROWS = [
   ['Тестовый режим (ДА / НЕТ)', 'ДА'],
   ['Кто видит приложение в тестовом режиме (Telegram ID через запятую)', ''],
@@ -62,6 +65,7 @@ const SETTINGS_ROWS = [
   ['Ветка с рилсами (название)', 'Взаимный актив'],
   ['Ник Оли в Telegram (для сообщения при обмене)', ''],
   ['Поддержка (ссылка)', 'https://t.me/kuratorbeautyrosta'],
+  [EFIR_SETTING, ''],
 ];
 
 // ---------- Меню в таблице ----------
@@ -76,7 +80,7 @@ function onOpen() {
     .addItem('5. Починить формулы (если алмазы стали 0)', 'fixFormulas')
     .addSeparator()
     .addItem('Проверить чат сейчас', 'pollChat')
-    .addItem('Начислить бонус по листу «Бонус за ноябрь»', 'grantBonus')
+    .addItem('Начислить алмазы за ДЗ к урокам 1–2 (один раз)', 'grantDzBonus')
     .addItem('Выключить начисление из чата', 'disableChat')
     .addToUi();
 }
@@ -124,8 +128,8 @@ function setupSheets_(ss) {
   }
   sheet_(ss, SH.rewards, REWARD_HEADER, REWARD_ROWS);
   sheet_(ss, SH.rules, ['Правило (каждая строка — отдельный пункт)'], RULE_ROWS);
-  sheet_(ss, SH.settings, ['Параметр', 'Значение'], SETTINGS_ROWS);
-  sheet_(ss, SH.bonus, ['Имя', 'Telegram ID', 'Начислено'], []);
+  const st = sheet_(ss, SH.settings, ['Параметр', 'Значение'], []);
+  if (st) SETTINGS_ROWS.forEach(function (r) { addSetting_(ss, r[0], r[1]); });
   formulas_(ss);
   const def = ss.getSheetByName('Лист1') || ss.getSheetByName('Sheet1') || ss.getSheetByName('Arkusz1');
   if (def && ss.getSheets().length > 1 && def.getLastRow() === 0) ss.deleteSheet(def);
@@ -181,8 +185,16 @@ function upgrade() {
   const log = ss.getSheetByName(SH.log);
   log.getRange(1, 1, 1, LOG_COLS).setValues([LOG_HEADER]).setFontWeight('bold').setBackground('#dfe8f7');
   log.getRange('A2:A').clearDataValidations().setNumberFormat('dd.MM.yyyy HH:mm');
+  // Старое название задания про рилсы → новое, чтобы старые строки не обнулились
+  const n = values_(ss, SH.log, 3).length;
+  if (n) {
+    const c = log.getRange(2, 3, n, 1);
+    const v = c.getValues();
+    let changed = false;
+    v.forEach(function (r) { if (String(r[0]).trim() === 'Рилс во «Взаимном активе»') { r[0] = REELS_TASK; changed = true; } });
+    if (changed) c.setValues(v);
+  }
   SETTINGS_ROWS.forEach(function (r) { if (r[0].indexOf('Тестовый') !== 0) addSetting_(ss, r[0], r[1]); });
-  sheet_(ss, SH.bonus, ['Имя', 'Telegram ID', 'Начислено'], []);
   withEnLocale_(ss, function () { formulas_(ss); });
   SpreadsheetApp.flush();
   try { SpreadsheetApp.getUi().alert('Готово, таблица обновлена. Старые листы сохранены скрытыми копиями.'); } catch (e) {}
@@ -228,7 +240,7 @@ function handle_(p) {
 
   const tz = ss.getSpreadsheetTimeZone();
   let result = null;
-  if (p.action === 'mark') result = mark_(ss, name, p.task || '', tz);
+  if (p.action === 'mark') result = mark_(ss, name, p.task || '', tz, settings);
   if (p.action === 'redeem') result = redeem_(ss, name, p.reward || '', tz, settings);
   if (p.action === 'cancel') result = cancel_(ss, name, Number(p.row) || 0);
 
@@ -265,7 +277,7 @@ function handle_(p) {
     ok: true,
     result: result,
     marked: p.action === 'mark' ? result : null,
-    tasks: taskStatus_(ss, name, logRows, tz),
+    tasks: taskStatus_(ss, name, logRows, tz, settings),
     name: name,
     first_name: user.first_name || '',
     balance: balance,
@@ -289,8 +301,8 @@ function readTasks_(ss) {
         name: String(r[0]).trim(),
         amount: Number(r[1]) || 0,
         // «ДА» — старое значение колонки, означает кнопку
-        how: how.indexOf('КНОП') >= 0 || how === 'ДА' ? 'button' : how.indexOf('РИЛС') >= 0 ? 'reels' : how.indexOf('ХЭШ') >= 0 ? 'tag' : 'manual',
-        period: per.indexOf('БЕЗ') >= 0 ? 'none' : per.indexOf('НЕДЕЛ') >= 0 ? 'week' : per.indexOf('МЕСЯЦ') >= 0 ? 'month' : 'once',
+        how: how.indexOf('КНОП') >= 0 || how === 'ДА' ? 'button' : how.indexOf('РИЛС') >= 0 ? 'reels' : how.indexOf('СТОРИС') >= 0 ? 'stories' : how.indexOf('ХЭШ') >= 0 ? 'tag' : 'manual',
+        period: per.indexOf('БЕЗ') >= 0 ? 'none' : per.indexOf('ДЕН') >= 0 ? 'day' : per.indexOf('НЕДЕЛ') >= 0 ? 'week' : per.indexOf('МЕСЯЦ') >= 0 ? 'month' : 'once',
         limit: Math.max(1, Number(r[4]) || 1),
         tags: String(r[5] || '').split(/[\s,;]+/).map(normTag_).filter(String),
       };
@@ -300,6 +312,7 @@ function readTasks_(ss) {
 function periodKey_(d, period, tz) {
   if (period === 'once') return 'all';
   const ymd = Utilities.formatDate(d, tz, 'yyyy-MM-dd');
+  if (period === 'day') return ymd;
   if (period === 'month') return ymd.slice(0, 7);
   const p = ymd.split('-').map(Number);
   const u = Date.UTC(p[0], p[1] - 1, p[2]);
@@ -320,16 +333,43 @@ function used_(t, name, logRows, tz, when) {
   return used;
 }
 
-function taskStatus_(ss, name, logRows, tz) {
+function taskStatus_(ss, name, logRows, tz, settings) {
   const now = new Date();
+  const win = efirWindow_(settings.efir, now, tz);
   return readTasks_(ss).filter(function (t) { return t.how === 'button' && t.amount > 0; }).map(function (t) {
-    if (t.period === 'none') return { name: t.name, amount: t.amount, period: 'none', limit: 0, used: 0, available: true };
-    const used = used_(t, name, logRows, tz, now);
-    return { name: t.name, amount: t.amount, period: t.period, limit: t.limit, used: used, available: used < t.limit };
+    const used = t.period === 'none' ? 0 : used_(t, name, logRows, tz, now);
+    const done = t.period !== 'none' && used >= t.limit;
+    return {
+      name: t.name, amount: t.amount, period: t.period, limit: t.period === 'none' ? 0 : t.limit, used: used,
+      open: win.open, next: win.next,
+      available: !done && win.open,
+      done: done,
+    };
   });
 }
 
-function mark_(ss, name, taskName, tz) {
+// Окно эфира из «Настроек»: «18.12 19:00-23:00» или «18.12.2026 19:00–23:00», несколько через «;».
+// Возвращает { open: сейчас идёт эфир, next: ближайший эфир текстом «18.12 в 19:00» или '' }.
+function efirWindow_(text, now, tz) {
+  const nowKey = Utilities.formatDate(now, tz, 'yyyyMMddHHmm');
+  const year = Number(nowKey.slice(0, 4));
+  const pad = function (x) { return ('0' + x).slice(-2); };
+  const re = /(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\s*(?:в\s*)?(\d{1,2})[:.](\d{2})\s*[-–—]\s*(\d{1,2})[:.](\d{2})/g;
+  let m, open = false, next = null;
+  while ((m = re.exec(String(text || '')))) {
+    let y = m[3] ? Number(m[3]) : year;
+    if (y < 100) y += 2000;
+    const day = y + pad(m[2]) + pad(m[1]);
+    const from = day + pad(m[4]) + m[5];
+    const to = day + pad(m[6]) + m[7];
+    if (nowKey >= from && nowKey < to) open = true;
+    if (from > nowKey && (!next || from < next.key)) next = { key: from, text: pad(m[1]) + '.' + pad(m[2]) + ' в ' + pad(m[4]) + ':' + m[5] };
+  }
+  return { open: open, next: next ? next.text : '' };
+}
+
+function mark_(ss, name, taskName, tz, settings) {
+  if (!efirWindow_(settings.efir, new Date(), tz).open) return { ok: false, reason: 'closed' };
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -348,7 +388,7 @@ function mark_(ss, name, taskName, tz) {
 // ---------- Награды и обмен ----------
 
 function readRewards_(ss) {
-  return values_(ss, SH.rewards, 5)
+  return values_(ss, SH.rewards, 7)
     .filter(function (r) { return String(r[0]).trim() !== ''; })
     .map(function (r) {
       return {
@@ -357,6 +397,8 @@ function readRewards_(ss) {
         desc: String(r[2] || ''),
         slots: r[3] === '' ? 0 : Number(r[3]) || 0,      // 0 / пусто = без ограничения
         perPerson: r[4] === '' ? 0 : Number(r[4]) || 0,
+        once: String(r[5] || '').trim().toUpperCase() === 'ДА',
+        link: String(r[6] || '').trim(),
       };
     });
 }
@@ -365,27 +407,28 @@ function readRewards_(ss) {
 function redeemCounts_(logRows, rewardName, name, tz, now) {
   const key = periodKey_(now, 'month', tz);
   const title = 'Обмен: ' + rewardName;
-  let all = 0, mine = 0;
+  let all = 0, mine = 0, ever = 0;
   logRows.forEach(function (r) {
     if (String(r[2]).trim() !== title) return;
     if (String(r[6]).trim().toUpperCase() === 'ОТМЕНА') return;
+    if (String(r[1]).trim() === name) ever++;
     const d = r[0] instanceof Date ? r[0] : null;
     if (!d || periodKey_(d, 'month', tz) !== key) return;
     all++;
     if (String(r[1]).trim() === name) mine++;
   });
-  return { all: all, mine: mine };
+  return { all: all, mine: mine, ever: ever };
 }
 
 function rewardStatus_(ss, name, logRows, tz, now, balance) {
   return readRewards_(ss).map(function (w) {
     const c = redeemCounts_(logRows, w.name, name, tz, now);
     const noSlots = w.slots > 0 && c.all >= w.slots;
+    const got = w.once && c.ever > 0;
     const already = w.perPerson > 0 && c.mine >= w.perPerson;
     return {
-      name: w.name, price: w.price, desc: w.desc,
-      left: w.slots > 0 ? Math.max(0, w.slots - c.all) : null,
-      state: already ? 'already' : noSlots ? 'no_slots' : balance >= w.price ? 'can' : 'need',
+      name: w.name, price: w.price, desc: w.desc, instant: !!w.link,
+      state: got ? 'got' : already ? 'already' : noSlots ? 'no_slots' : balance >= w.price ? 'can' : 'need',
     };
   });
 }
@@ -401,6 +444,7 @@ function redeem_(ss, name, rewardName, tz, settings) {
     let balance = 0;
     logRows.forEach(function (r) { if (String(r[1]).trim() === name) balance += Number(r[3]) || 0; });
     const c = redeemCounts_(logRows, w.name, name, tz, now);
+    if (w.once && c.ever > 0) return { ok: false, reason: 'got' };
     if (w.perPerson > 0 && c.mine >= w.perPerson) return { ok: false, reason: 'already' };
     if (w.slots > 0 && c.all >= w.slots) return { ok: false, reason: 'no_slots' };
     if (balance < w.price) return { ok: false, reason: 'balance' };
@@ -408,8 +452,10 @@ function redeem_(ss, name, rewardName, tz, settings) {
     const row = logRows.length + 2;
     log.getRange(row, 1, 1, 3).setValues([[now, name, 'Обмен: ' + w.name]]);
     log.getRange(row, 5).setValue(-w.price);
-    log.getRange(row, 7).setValue('ЗАЯВКА');
+    // Награда со ссылкой (урок) выдаётся сразу: статус ВЫПОЛНЕНО, отменить нельзя
+    log.getRange(row, 7).setValue(w.link ? 'ВЫПОЛНЕНО' : 'ЗАЯВКА');
     SpreadsheetApp.flush();
+    if (w.link) return { ok: true, reward: w.name, price: w.price, link: w.link, instant: true };
     const text = 'Привет! Я обменяла ' + w.price + ' 💎 на «' + w.name + '» в «Моих алмазах».';
     const nick = settings.olya.replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '').trim();
     return {
@@ -440,39 +486,68 @@ function cancel_(ss, name, row) {
   }
 }
 
-// ---------- Бонус за ноябрь ----------
-// Лист «Бонус за ноябрь»: Имя | Telegram ID. Каждой из списка один раз пишется строка «Бонус за ноябрь».
+// ---------- Алмазы за ДЗ, сданные до запуска ----------
+// Список составлен по выгрузке чата клуба 30.11 (кто сдавал ДЗ к урокам 1 и 2). Оля не входит.
+// Каждой пишется строка «ДЗ к уроку N». Если такая строка уже есть, повтора не будет, поэтому пункт меню можно нажать ещё раз.
+const DZ_BONUS = [
+  ['Anastasiia', '1042888254', [1, 2]],
+  ['Hanna Turchenko', '466903932', [1, 2]],
+  ['Lena Naumenko', '6505918323', [1, 2]],
+  ['Olha Rohoza', '354364962', [1, 2]],
+  ['Tetiana', '519696097', [1, 2]],
+  ['Yana', '1921559590', [1, 2]],
+  ['Yana', '1916763841', [1, 2]],
+  ['Yana 🩶', '5087579728', [1, 2]],
+  ['Yuliia', '617776905', [1, 2]],
+  ['Александровна', '1766708989', [1, 2]],
+  ['Алена Цветкова', '490153471', [1, 2]],
+  ['Daria🤍', '1021574393', [1, 2]],
+  ['Vasylyna Romanuch', '6060792651', [1, 2]],
+  ['Валерія', '803203583', [1, 2]],
+  ['Елизавета', '629189333', [1, 2]],
+  ['Yana Fridrik', '441305669', [1, 2]],
+  ['Ola 🎀', '514489861', [2]],
+  ['Diana', '663846337', [1]],
+  ['yana 🍃snk', '314614895', [1]],
+  ['Карина Региневич', '861041957', [1]],
+  ['Anna Soloviova', '1645765950', [1]],
+  ['IRA MINKOVA', '1977101952', [1]],
+];
 
-function grantBonus() {
+function grantDzBonus() {
   const ss = SpreadsheetApp.getActive();
-  const sh = ss.getSheetByName(SH.bonus);
-  if (!sh) return;
-  const task = readTasks_(ss).filter(function (t) { return t.name === 'Бонус за ноябрь'; })[0];
-  if (!task) { try { SpreadsheetApp.getUi().alert('В листе «Задания» нет строки «Бонус за ноябрь».'); } catch (e) {} return; }
+  const tz = ss.getSpreadsheetTimeZone();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  let added = 0;
+  let added = 0, people = 0, sum = 0;
   try {
-    const rows = values_(ss, SH.bonus, 3);
+    const tasks = readTasks_(ss);
     const log = ss.getSheetByName(SH.log);
-    let logRows = values_(ss, SH.log, LOG_COLS);
-    rows.forEach(function (r, i) {
-      const id = String(r[1]).replace(/\D/g, '');
-      if (!id) return;
-      const parts = String(r[0]).trim().split(/\s+/);
-      const name = findOrAddMember_(ss, { id: id, first_name: parts[0] || '', last_name: parts.slice(1).join(' ') }, true);
-      if (used_(task, name, logRows, ss.getSpreadsheetTimeZone(), new Date()) > 0) { sh.getRange(i + 2, 3).setValue('уже было'); return; }
-      const when = new Date();
-      log.getRange(logRows.length + 2, 1, 1, 3).setValues([[when, name, task.name]]);
-      logRows.push([when, name, task.name, task.amount, '', '', '', '']);
-      sh.getRange(i + 2, 3).setValue('да');
-      added++;
+    const logRows = values_(ss, SH.log, LOG_COLS);
+    DZ_BONUS.forEach(function (b) {
+      const parts = b[0].split(/\s+/);
+      const name = findOrAddMember_(ss, { id: b[1], first_name: parts[0], last_name: parts.slice(1).join(' ') }, true);
+      let got = false;
+      b[2].forEach(function (n) {
+        const t = lessonTask_(ss, tasks, n);
+        if (used_(t, name, logRows, tz, new Date()) >= t.limit) return;
+        const when = new Date();
+        const row = logRows.length + 2;
+        log.getRange(row, 1, 1, 3).setValues([[when, name, t.name]]);
+        log.getRange(row, 6).setValue('сдано до запуска алмазов');
+        logRows.push([when, name, t.name, t.amount, '', 'сдано до запуска алмазов', '', '']);
+        added++; sum += t.amount; got = true;
+      });
+      if (got) people++;
     });
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
-  try { SpreadsheetApp.getUi().alert('Бонус начислен: ' + added + '.'); } catch (e) {}
+  try {
+    SpreadsheetApp.getUi().alert(added ? 'Готово: ' + people + ' участниц, ' + added + ' строк, всего ' + sum + ' 💎.'
+      : 'Всё уже было начислено раньше, повторов нет.');
+  } catch (e) {}
 }
 
 // ---------- Начисление из чата клуба ----------
@@ -581,6 +656,7 @@ function pollChat() {
     const settings = readSettings_(ss);
     const tasks = readTasks_(ss);
     const reelsTask = tasks.filter(function (t) { return t.how === 'reels' && t.amount > 0; })[0];
+    const storiesTask = tasks.filter(function (t) { return t.how === 'stories' && t.amount > 0; })[0];
     const sh = ss.getSheetByName(SH.log);
     const logRows = values_(ss, SH.log, LOG_COLS);
     const usedReels = {};
@@ -633,6 +709,33 @@ function pollChat() {
           write(when, member(), reelsTask, service + ' reel=' + k);
         });
       }
+
+      // Сторис: альбом из 5+ скринов с хэштегом #сторис. Каждый скрин приходит отдельным сообщением
+      // с общим media_group_id, подпись только у одного. Считаем скрины альбома, пока их не станет 5.
+      if (storiesTask && msg.media_group_id) {
+        const gk = 'MG_' + msg.media_group_id;
+        let g = null;
+        try { g = JSON.parse(props.getProperty(gk) || 'null'); } catch (e) {}
+        g = g || { ids: [], tag: false, done: false, t: msg.date };
+        const isMedia = !!(msg.photo || msg.document || msg.video);
+        if (isMedia && g.ids.indexOf(msg.message_id) < 0) g.ids.push(msg.message_id);
+        const tags = parseText_(text).filter(function (h) { return h.kind === 'tag'; }).map(function (h) { return h.tag; });
+        if (storiesTask.tags.some(function (x) { return tags.indexOf(x) >= 0 || tags.some(function (y) { return y.indexOf(x) === 0; }); })) g.tag = true;
+        if (!g.done && g.tag && g.ids.length >= 5) {
+          g.done = true;
+          const at = new Date(g.t * 1000);
+          if (storiesTask.period === 'none' || used_(storiesTask, member(), logRows, tz, at) < storiesTask.limit) {
+            write(at, member(), storiesTask, service + ' album=' + msg.media_group_id);
+          }
+        }
+        props.setProperty(gk, JSON.stringify(g));
+      }
+    });
+    // Альбомы старше двух суток больше не нужны
+    const all = props.getProperties();
+    Object.keys(all).forEach(function (k) {
+      if (k.indexOf('MG_') !== 0) return;
+      try { if (Date.now() / 1000 - JSON.parse(all[k]).t > 2 * 86400) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); }
     });
     props.setProperty('TG_OFFSET', String(next));
     SpreadsheetApp.flush();
@@ -674,6 +777,7 @@ function addSetting_(ss, label, value) {
   if (!sh) return;
   const rows = values_(ss, SH.settings, 2);
   if (rows.some(function (r) { return String(r[0]).indexOf(label.slice(0, 12)) === 0; })) return;
+  sh.getRange(rows.length + 2, 2).setNumberFormat('@');
   sh.getRange(rows.length + 2, 1, 1, 2).setValues([[label, value]]);
 }
 
@@ -690,6 +794,7 @@ function readSettings_(ss) {
     reelsThread: get('Ветка с рилсами') || 'Взаимный актив',
     olya: get('Ник Оли'),
     support: get('Поддержка') || 'https://t.me/kuratorbeautyrosta',
+    efir: get('Эфир'),
   };
 }
 
