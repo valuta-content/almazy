@@ -15,6 +15,9 @@ const SH = {
 
 const LOG_HEADER = ['Дата', 'Участница', 'За что', 'Алмазы', 'Сумма вручную', 'Уточнение (видит участница)', 'Статус обмена (ЗАЯВКА / ОТМЕНА / ВЫПОЛНЕНО)', 'Служебное (не трогать)'];
 const LOG_COLS = LOG_HEADER.length;
+const MEMBER_HEADER = ['Имя', 'Ник', 'Telegram ID', 'Первый вход', 'Баланс', 'Вышла из чата клуба (дата)'];
+const BURN_DAYS = 30;
+const BURN_TITLE = 'Сгорание алмазов';
 const CANCEL_HOURS = 24;
 
 // Задания. «Как засчитывается»: ХЭШТЕГ (сообщение в чате с хэштегом), РИЛС (ссылка на рилс или пост в ветке из «Настроек»),
@@ -114,7 +117,7 @@ function setup() {
 
 function setupSheets_(ss) {
   sheet_(ss, SH.tasks, TASK_HEADER, TASK_ROWS);
-  const members = sheet_(ss, SH.members, ['Имя', 'Ник', 'Telegram ID', 'Первый вход', 'Баланс'], []);
+  const members = sheet_(ss, SH.members, MEMBER_HEADER, []);
   if (members) {
     members.getRange('C:C').setNumberFormat('@');
     members.getRange('D:D').setNumberFormat('dd.MM.yyyy');
@@ -195,6 +198,9 @@ function upgrade() {
     if (changed) c.setValues(v);
   }
   SETTINGS_ROWS.forEach(function (r) { if (r[0].indexOf('Тестовый') !== 0) addSetting_(ss, r[0], r[1]); });
+  const mem = ss.getSheetByName(SH.members);
+  mem.getRange(1, 6).setValue(MEMBER_HEADER[5]).setFontWeight('bold').setBackground('#dfe8f7');
+  mem.getRange('F2:F').setNumberFormat('dd.MM.yyyy');
   withEnLocale_(ss, function () { formulas_(ss); });
   SpreadsheetApp.flush();
   try { SpreadsheetApp.getUi().alert('Готово, таблица обновлена. Старые листы сохранены скрытыми копиями.'); } catch (e) {}
@@ -286,10 +292,25 @@ function handle_(p) {
     rules: rules,
     support: settings.support,
     cancel_hours: CANCEL_HOURS,
+    earn: earnList_(ss),
   };
 }
 
 // ---------- Задания ----------
+
+// Сводка «за что сколько» для приложения: все задания с суммой, кроме ручных
+function earnList_(ss) {
+  const per = { once: '', day: 'раз в день', week: 'раз в неделю', month: 'раз в месяц', none: 'за каждую ссылку' };
+  const lessons = [];
+  const out = [];
+  readTasks_(ss).forEach(function (t) {
+    if (t.amount <= 0 || t.how === 'manual') return;
+    if (/^ДЗ к уроку \d+$/.test(t.name)) { lessons.push(t); return; }
+    out.push({ name: t.name, amount: t.amount, note: t.how === 'button' ? 'кнопка «' + t.name + '» + кодовое слово с эфира' : per[t.period] });
+  });
+  if (lessons.length) out.unshift({ name: 'ДЗ к уроку', amount: lessons[0].amount, note: 'за каждый урок, хэштег #дз_урокN' });
+  return out;
+}
 
 function readTasks_(ss) {
   return values_(ss, SH.tasks, 6)
@@ -636,7 +657,7 @@ function pollChat() {
   if (!lock.tryLock(10000)) return;
   try {
     const offset = Number(props.getProperty('TG_OFFSET') || 0);
-    const res = tg_(token, 'getUpdates', { offset: offset, timeout: 0, allowed_updates: ['message', 'edited_message'] });
+    const res = tg_(token, 'getUpdates', { offset: offset, timeout: 0, allowed_updates: ['message', 'edited_message', 'chat_member'] });
     if (!res.ok || !res.result.length) return;
     const ss = SpreadsheetApp.getActive();
     const tz = ss.getSpreadsheetTimeZone();
@@ -660,7 +681,18 @@ function pollChat() {
 
     res.result.forEach(function (u) {
       next = Math.max(next, u.update_id + 1);
+      // Вход и выход из чата клуба: от этого считается сгорание алмазов
+      if (u.chat_member) {
+        const cm = u.chat_member;
+        if (cm.chat && (cm.chat.type === 'supergroup' || cm.chat.type === 'group') && cm.new_chat_member && cm.new_chat_member.user) {
+          const st = cm.new_chat_member.status;
+          memberLeft_(ss, cm.new_chat_member.user, st === 'left' || st === 'kicked', new Date(cm.date * 1000), settings);
+        }
+        return;
+      }
       const msg = u.message || u.edited_message;
+      if (msg && msg.left_chat_member) { memberLeft_(ss, msg.left_chat_member, true, new Date(msg.date * 1000), settings); return; }
+      if (msg && msg.new_chat_members) { msg.new_chat_members.forEach(function (x) { memberLeft_(ss, x, false, new Date(msg.date * 1000), settings); }); return; }
       if (!msg || !msg.chat || (msg.chat.type !== 'group' && msg.chat.type !== 'supergroup')) return;
       const inReels = isReelsThread_(msg, props, settings.reelsThread);
       if (!msg.from || msg.from.is_bot) return;
@@ -718,6 +750,7 @@ function pollChat() {
         props.setProperty(gk, JSON.stringify(g));
       }
     });
+    burnCheck_(ss, tz, logRows, write);
     // Альбомы старше двух суток больше не нужны
     const all = props.getProperties();
     Object.keys(all).forEach(function (k) {
@@ -729,6 +762,50 @@ function pollChat() {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------- Сгорание алмазов ----------
+// Zenedu убирает участницу из чата клуба, когда подписка заканчивается. Бот (админ чата) это видит
+// и ставит дату в колонку F листа «Участницы». Вернулась (продлила) — дата стирается.
+// Через 30 дней после ухода весь баланс списывается строкой «Сгорание алмазов».
+
+function memberLeft_(ss, user, left, when, settings) {
+  if (!user || user.is_bot) return;
+  const uid = String(user.id);
+  if (settings.excluded.indexOf(uid) >= 0) return;
+  if (settings.test && settings.allowed.indexOf(uid) < 0) return;
+  const rows = values_(ss, SH.members, 3);
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][2]).trim() !== uid) continue;
+    ss.getSheetByName(SH.members).getRange(i + 2, 6).setValue(left ? when : '');
+    return;
+  }
+}
+
+function burnCheck_(ss, tz, logRows, write) {
+  const props = PropertiesService.getScriptProperties();
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  if (props.getProperty('BURN_DAY') === today) return;
+  props.setProperty('BURN_DAY', today);
+  const sh = ss.getSheetByName(SH.members);
+  const n = values_(ss, SH.members, 3).length;
+  if (!n) return;
+  const rows = sh.getRange(2, 1, n, 6).getValues();
+  const now = new Date();
+  rows.forEach(function (r, i) {
+    const d = r[5];
+    if (!(d instanceof Date) || now - d < BURN_DAYS * 86400000) return;
+    const name = String(r[0]).trim();
+    let balance = 0;
+    logRows.forEach(function (x) { if (String(x[1]).trim() === name) balance += Number(x[3]) || 0; });
+    if (balance > 0) {
+      write(now, name, { name: BURN_TITLE, amount: -balance }, 'burn');
+      const row = logRows.length + 1;
+      ss.getSheetByName(SH.log).getRange(row, 5, 1, 2).setValues([[-balance, BURN_DAYS + ' дней после окончания подписки']]);
+      logRows[logRows.length - 1][4] = -balance;
+    }
+    sh.getRange(i + 2, 6).setValue('сгорело ' + Utilities.formatDate(now, tz, 'dd.MM.yyyy'));
+  });
 }
 
 // ---------- Служебное ----------

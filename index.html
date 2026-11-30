@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Мои алмазы</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="config.js?v=6"></script>
+<script src="config.js?v=7"></script>
 <style>
 :root{
   --bg:#eef1f6; --card:#ffffff; --fg:#17202e; --muted:#667085; --line:#e2e6ee;
@@ -61,6 +61,9 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
 .modal .btns{display:flex;gap:8px}
 .modal .btns button{flex:1;font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 12px;cursor:pointer}
 .modal .go{background:var(--gem);color:#fff} .modal .no{background:var(--line);color:var(--fg)}
+details.earn summary{cursor:pointer;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);list-style:none}
+details.earn summary::-webkit-details-marker{display:none}
+details.earn summary::after{content:' ▾'} details.earn[open] summary::after{content:' ▴'}
 .rbtn[disabled]{background:var(--line);color:var(--muted);cursor:default}
 .pend{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px}
 .pend button{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:9px;padding:6px 10px;cursor:pointer;white-space:nowrap}
@@ -203,6 +206,15 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
              '<button data-cancel="' + x.row + '">Отменить</button></div>';
       });
       h += '<div class="desc">Отменить можно в течение ' + (d.cancel_hours || 24) + ' часов после обмена.</div></div>';
+    }
+
+    if (d.earn && d.earn.length) {
+      h += '<details class="card earn"><summary>За что сколько алмазов</summary>';
+      d.earn.forEach(function(x){
+        h += '<div class="row"><span class="t">' + esc(x.name) + (x.note ? '<br><span class="desc">' + esc(x.note) + '</span>' : '') +
+             '</span><span class="v p">+' + x.amount + '</span></div>';
+      });
+      h += '</details>';
     }
 
     if (d.tasks && d.tasks.length) {
