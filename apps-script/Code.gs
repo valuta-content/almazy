@@ -309,7 +309,7 @@ function earnList_(ss) {
     if (t.amount <= 0 || t.how === 'manual') return;
     if (/^ДЗ к уроку \d+$/.test(t.name)) { lessons.push(t); return; }
     const often = t.limit > 1 && t.period !== 'none' && t.period !== 'once' ? 'до ' + t.limit + ' ' + per[t.period].replace('раз ', 'раз ') : per[t.period];
-    out.push({ name: t.name, amount: t.amount, note: t.how === 'button' ? 'кнопка «' + t.name + '» + кодовое слово с эфира' : often + (t.how === 'stories' && t.tags.length ? ', #' + t.tags[0].replace(/^#/, '') : '') });
+    out.push({ name: t.name, amount: t.amount, note: t.how === 'button' ? 'кнопка «' + t.name + '» + кодовое слово с эфира' : often + ((t.how === 'stories' || t.how === 'tag') && t.tags.length ? ', #' + t.tags[0].replace(/^#/, '') : '') });
   });
   if (lessons.length) out.unshift({ name: 'ДЗ к уроку', amount: lessons[0].amount, note: 'за каждый урок, хэштег #дз_урокN' });
   return out;

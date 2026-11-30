@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Мои алмазы</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="config.js?v=7"></script>
+<script src="config.js?v=8"></script>
 <style>
 :root{
   --bg:#eef1f6; --card:#ffffff; --fg:#17202e; --muted:#667085; --line:#e2e6ee;
@@ -192,10 +192,10 @@ details.earn summary::after{content:' ▾'} details.earn[open] summary::after{co
       var why = { no_token:'не введён токен бота', bad_auth:'Telegram не подтвердил вход', server:'ошибка в таблице' }[d.error] || d.error;
       msg('Не получилось загрузить данные (' + esc(why) + '). Закрой приложение и открой ещё раз.'); return;
     }
-    if (d.soon) { msg((d.first_name ? esc(d.first_name) + ', с' : 'С') + 'коро здесь появятся твои алмазы 💎'); return; }
+    if (d.soon) { msg((d.first_name ? esc(String(d.first_name).replace(/[\s|•·,.:;\/\\_\-–—]+$/, '')) + ', с' : 'С') + 'коро здесь появятся твои алмазы 💎'); return; }
 
     var h = '';
-    h += '<div class="card hero"><div class="who">' + esc(d.first_name || d.name) + ', твой баланс</div>' +
+    h += '<div class="card hero"><div class="who">' + esc(String(d.first_name || '').replace(/[\s|•·,.:;\/\\_\-–—]+$/, '') || d.name) + ', твой баланс</div>' +
          '<div class="num">' + d.balance + ' <span>💎</span></div></div>';
 
     var pending = (d.history || []).filter(function(x){ return x.cancellable; });
