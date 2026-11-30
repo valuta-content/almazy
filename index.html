@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Мои алмазы</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="config.js?v=9"></script>
+<script src="config.js?v=10"></script>
 <style>
 :root{
   --bg:#eef1f6; --card:#ffffff; --fg:#17202e; --muted:#667085; --line:#e2e6ee;
@@ -202,10 +202,16 @@ details.card.fold[open]>summary{margin-bottom:10px}
       var why = { no_token:'не введён токен бота', bad_auth:'Telegram не подтвердил вход', server:'ошибка в таблице' }[d.error] || d.error;
       msg('Не получилось загрузить данные (' + esc(why) + '). Закрой приложение и открой ещё раз.'); return;
     }
-    if (d.soon) { msg((d.first_name ? esc(String(d.first_name).replace(/[\s|•·,.:;\/\\_\-–—]+$/, '')) + ', с' : 'С') + 'коро здесь появятся твои алмазы 💎'); return; }
+    var soonText = (d.first_name ? esc(String(d.first_name).replace(/[\s|•·,.:;\/\\_\-–—]+$/, '')) + ', с' : 'С') + 'коро здесь появятся твои алмазы 💎';
+    if (d.soon && !d.earn) { msg(soonText); return; }
+    if (d.soon) {
+      d.balance = 0; d.history = null; d.tasks = null;
+      (d.rewards || []).forEach(function(r){ r.state = 'soon'; });
+    }
 
     var h = '';
-    h += '<div class="card hero"><div class="who">' + esc(String(d.first_name || '').replace(/[\s|•·,.:;\/\\_\-–—]+$/, '') || d.name) + ', твой баланс</div>' +
+    if (d.soon) h += '<div class="card msg"><div class="gem">💎</div><div>' + soonText + '</div><div class="desc">А пока посмотри, за что начисляются алмазы и на что их можно обменять.</div></div>';
+    else h += '<div class="card hero"><div class="who">' + esc(String(d.first_name || '').replace(/[\s|•·,.:;\/\\_\-–—]+$/, '') || d.name) + ', твой баланс</div>' +
          '<div class="num">' + d.balance + ' <span>💎</span></div></div>';
 
     var pending = (d.history || []).filter(function(x){ return x.cancellable; });
@@ -251,6 +257,7 @@ details.card.fold[open]>summary{margin-bottom:10px}
           : state === 'no_slots' ? '<div class="state wait">Все места в этом месяце заняты</div>'
           : state === 'already' ? '<div class="state ok">✓ Уже взяла в этом месяце</div>'
           : state === 'got' ? '<div class="state ok">✓ Уже у тебя</div>'
+          : state === 'soon' ? '<div class="state wait">Обмен откроется после запуска</div>'
           : '<div class="state wait">Осталось ' + (r.price - d.balance) + ' 💎</div>';
         h += '<div class="reward"><div class="top"><span class="name">' + esc(r.name) + '</span><span class="price">' + r.price + ' 💎</span></div>' +
              (r.desc ? '<div class="desc">' + esc(r.desc) + '</div>' : '') +
@@ -259,6 +266,7 @@ details.card.fold[open]>summary{margin-bottom:10px}
       h += '</div></div>';
     }
 
+    if (d.history) {
     h += '<details class="card fold"><summary><h2>За что начислено' + (d.history.length ? ' <span class="cnt">· ' + d.history.length + '</span>' : '') + '</h2><span class="chev"></span></summary>';
     if (!d.history.length) h += '<div class="empty">Пока начислений нет. Сдай ДЗ в чат клуба с хэштегом, например #дз_урок1, и алмазы появятся здесь.</div>';
     var last = null;
@@ -269,6 +277,7 @@ details.card.fold[open]>summary{margin-bottom:10px}
       h += '<div class="row"><span class="t">' + title + '</span><span class="v ' + (x.amount < 0 ? 'm' : 'p') + '">' + amt + '</span></div>';
     });
     h += '</details>';
+    }
 
     if ((d.faq && d.faq.length) || (d.rules && d.rules.length)) {
       h += '<details class="card fold"><summary><h2>Правила: вопросы и ответы</h2><span class="chev"></span></summary><div>';

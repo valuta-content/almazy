@@ -247,7 +247,13 @@ function handle_(p) {
   const name = findOrAddMember_(ss, user);
 
   if (settings.test && settings.allowed.indexOf(String(user.id)) < 0) {
-    return { ok: true, soon: true, first_name: user.first_name || '' };
+    // Тестовый режим: участница видит правила, награды и «за что сколько», но без баланса и обмена
+    const pr = rulesAndFaq_(ss);
+    return {
+      ok: true, soon: true, first_name: user.first_name || '',
+      earn: earnList_(ss), rules: pr.rules, faq: pr.faq, support: settings.support,
+      rewards: rewardStatus_(ss, name, [], ss.getSpreadsheetTimeZone(), new Date(), 0),
+    };
   }
 
   const tz = ss.getSpreadsheetTimeZone();
@@ -283,9 +289,8 @@ function handle_(p) {
   history.sort(function (a, b) { return b.ts - a.ts; });
 
   const rewards = rewardStatus_(ss, name, logRows, tz, now, balance);
-  const ruleVals = values_(ss, SH.rules, 2).filter(function (r) { return String(r[0]).trim() !== ''; });
-  const rules = ruleVals.filter(function (r) { return String(r[1]).trim() === ''; }).map(function (r) { return String(r[0]).trim(); });
-  const faq = ruleVals.filter(function (r) { return String(r[1]).trim() !== ''; }).map(function (r) { return { q: String(r[0]).trim(), a: String(r[1]).trim() }; });
+  const pr = rulesAndFaq_(ss);
+  const rules = pr.rules, faq = pr.faq;
 
   return {
     ok: true,
@@ -308,6 +313,14 @@ function handle_(p) {
 // ---------- Задания ----------
 
 // Сводка «за что сколько» для приложения: все задания с суммой, кроме ручных
+function rulesAndFaq_(ss) {
+  const ruleVals = values_(ss, SH.rules, 2).filter(function (r) { return String(r[0]).trim() !== ''; });
+  return {
+    rules: ruleVals.filter(function (r) { return String(r[1]).trim() === ''; }).map(function (r) { return String(r[0]).trim(); }),
+    faq: ruleVals.filter(function (r) { return String(r[1]).trim() !== ''; }).map(function (r) { return { q: String(r[0]).trim(), a: String(r[1]).trim() }; }),
+  };
+}
+
 function earnList_(ss) {
   const per = { once: '', day: 'раз в день', week: 'раз в неделю', month: 'раз в месяц', none: 'за каждую ссылку' };
   const lessons = [];
