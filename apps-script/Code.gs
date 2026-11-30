@@ -17,12 +17,11 @@ const LOG_HEADER = ['Дата', 'Участница', 'За что', 'Алмаз
 const LOG_COLS = LOG_HEADER.length;
 const MEMBER_HEADER = ['Имя', 'Ник', 'Telegram ID', 'Первый вход', 'Баланс', 'Вышла из чата клуба (дата)'];
 const BURN_DAYS = 30;
-const STORIES_MIN = 1; // сколько скринов нужно в сообщении с #сторис
 const BURN_TITLE = 'Сгорание алмазов';
 const CANCEL_HOURS = 24;
 
 // Задания. «Как засчитывается»: ХЭШТЕГ (сообщение в чате с хэштегом), РИЛС (ссылка на рилс или пост в ветке из «Настроек»),
-// СТОРИС (скрин сторис с хэштегом, альбом считается одним разом), КНОПКА (участница отмечает сама в приложении), ВРУЧНУЮ (строку вписывают в «Начисления»).
+// СТОРИС (скрин сторис с хэштегом, альбом считается одним разом; «СТОРИС 5+» = нужно минимум 5 скринов одним альбомом), КНОПКА (участница отмечает сама в приложении), ВРУЧНУЮ (строку вписывают в «Начисления»).
 // «Как часто»: ОДИН РАЗ (за всё время), В ДЕНЬ, В НЕДЕЛЮ (пн–вс), В МЕСЯЦ, БЕЗ ЛИМИТА. «Сколько раз» — сколько начислений за период.
 // ДЗ к новым урокам (#дз_урок6, #дз_урок7 …) распознаются сами: строка «ДЗ к уроку N» появляется автоматически.
 const TASK_HEADER = ['За что', 'Алмазы', 'Как засчитывается (ХЭШТЕГ / РИЛС / СТОРИС / КНОПКА / ВРУЧНУЮ)', 'Как часто (ОДИН РАЗ / В ДЕНЬ / В НЕДЕЛЮ / В МЕСЯЦ / БЕЗ ЛИМИТА)', 'Сколько раз за период', 'Хэштеги (через запятую)'];
@@ -37,7 +36,8 @@ const TASK_ROWS = [
   ['Отчёт месяца', 10, 'ХЭШТЕГ', 'В МЕСЯЦ', 1, '#отчет_месяца'],
   ['Эфир', 10, 'КНОПКА', 'В МЕСЯЦ', 1, ''],
   [REELS_TASK, 2, 'РИЛС', 'БЕЗ ЛИМИТА', '', ''],
-  ['Сторис с отметкой клуба', 5, 'СТОРИС', 'В МЕСЯЦ', 3, '#сторис'],
+  ['Сторис (5+ скринов одним альбомом)', 2, 'СТОРИС 5+', 'В МЕСЯЦ', 3, '#сторис'],
+  ['Отзыв о клубе в сторис', 5, 'СТОРИС', 'В МЕСЯЦ', 1, '#отзыв'],
   ['Другое (сумма вручную)', 0, 'ВРУЧНУЮ', '', '', ''],
 ];
 
@@ -54,7 +54,8 @@ const RULE_ROWS = [
   ['Отчёт месяца — 10 💎. Хэштег #отчет_месяца, раз в месяц.'],
   ['Эфир — 10 💎. Оля называет на эфире кодовое слово: нажми «Эфир» в этом приложении и впиши его.'],
   ['Рилс, пост или карусель — 2 💎 за каждую ссылку в ветке «Взаимный актив».'],
-  ['Сторис с отметкой клуба — 5 💎, до 3 раз в месяц: расскажи о клубе в сторис с отметкой, пришли скрин в чат с хэштегом #сторис.'],
+  ['Сторис — 2 💎, до 3 раз в месяц: отправь 5 или больше скринов своих сторис одним альбомом с хэштегом #сторис.'],
+  ['Отзыв о клубе в сторис — 5 💎, раз в месяц: напиши в сторис отзыв о клубе с отметкой, пришли скрин в чат с хэштегом #отзыв.'],
   ['Алмазы приходят сами в течение 5 минут. Если забыла хэштег, просто допиши его в сообщение.'],
   ['Обменять алмазы можно здесь, кнопкой у награды. Разбор и консультацию можно отменить в течение 24 часов. Урок по ИИ приходит сразу, его обмен не отменяется.'],
   ['За полученную награду алмазы не возвращаются. Если награду не выдали — напиши в «Поддержку».'],
@@ -308,7 +309,7 @@ function earnList_(ss) {
     if (t.amount <= 0 || t.how === 'manual') return;
     if (/^ДЗ к уроку \d+$/.test(t.name)) { lessons.push(t); return; }
     const often = t.limit > 1 && t.period !== 'none' && t.period !== 'once' ? 'до ' + t.limit + ' ' + per[t.period].replace('раз ', 'раз ') : per[t.period];
-    out.push({ name: t.name, amount: t.amount, note: t.how === 'button' ? 'кнопка «' + t.name + '» + кодовое слово с эфира' : often });
+    out.push({ name: t.name, amount: t.amount, note: t.how === 'button' ? 'кнопка «' + t.name + '» + кодовое слово с эфира' : often + (t.how === 'stories' && t.tags.length ? ', ' + t.tags[0] : '') });
   });
   if (lessons.length) out.unshift({ name: 'ДЗ к уроку', amount: lessons[0].amount, note: 'за каждый урок, хэштег #дз_урокN' });
   return out;
@@ -327,6 +328,7 @@ function readTasks_(ss) {
         how: how.indexOf('КНОП') >= 0 || how === 'ДА' ? 'button' : how.indexOf('РИЛС') >= 0 ? 'reels' : how.indexOf('СТОРИС') >= 0 ? 'stories' : how.indexOf('ХЭШ') >= 0 ? 'tag' : 'manual',
         period: per.indexOf('БЕЗ') >= 0 ? 'none' : per.indexOf('ДЕН') >= 0 ? 'day' : per.indexOf('НЕДЕЛ') >= 0 ? 'week' : per.indexOf('МЕСЯЦ') >= 0 ? 'month' : 'once',
         limit: Math.max(1, Number(r[4]) || 1),
+        minShots: Math.max(1, Number((how.match(/\d+/) || [1])[0]) || 1),
         tags: String(r[5] || '').split(/[\s,;]+/).map(normTag_).filter(String),
       };
     });
@@ -666,7 +668,7 @@ function pollChat() {
     const settings = readSettings_(ss);
     const tasks = readTasks_(ss);
     const reelsTask = tasks.filter(function (t) { return t.how === 'reels' && t.amount > 0; })[0];
-    const storiesTask = tasks.filter(function (t) { return t.how === 'stories' && t.amount > 0; })[0];
+    const storiesTasks = tasks.filter(function (t) { return t.how === 'stories' && t.amount > 0; });
     const sh = ss.getSheetByName(SH.log);
     const logRows = values_(ss, SH.log, LOG_COLS);
     const usedReels = {};
@@ -733,22 +735,23 @@ function pollChat() {
 
       // Сторис: скрин (или альбом скринов) с хэштегом #сторис. В альбоме каждый скрин приходит отдельным
       // сообщением с общим media_group_id, подпись только у одного, поэтому альбом засчитывается один раз.
-      if (storiesTask && (msg.photo || msg.document || msg.video)) {
+      if (storiesTasks.length && (msg.photo || msg.document || msg.video)) {
         const gk = 'MG_' + (msg.media_group_id || ('s' + msg.chat.id + '_' + msg.message_id));
         let g = null;
         try { g = JSON.parse(props.getProperty(gk) || 'null'); } catch (e) {}
-        g = g || { ids: [], tag: false, done: false, t: msg.date };
-        const isMedia = !!(msg.photo || msg.document || msg.video);
-        if (isMedia && g.ids.indexOf(msg.message_id) < 0) g.ids.push(msg.message_id);
+        g = g || { ids: [], t: msg.date };
+        g.tags = g.tags || {}; g.done = g.done || {};
+        if (g.ids.indexOf(msg.message_id) < 0) g.ids.push(msg.message_id);
         const tags = parseText_(text).filter(function (h) { return h.kind === 'tag'; }).map(function (h) { return h.tag; });
-        if (storiesTask.tags.some(function (x) { return tags.indexOf(x) >= 0 || tags.some(function (y) { return y.indexOf(x) === 0; }); })) g.tag = true;
-        if (!g.done && g.tag && g.ids.length >= STORIES_MIN) {
-          g.done = true;
+        storiesTasks.forEach(function (st) {
+          if (st.tags.some(function (x) { return tags.some(function (y) { return y.indexOf(x) === 0; }); })) g.tags[st.name] = true;
+          if (g.done[st.name] || !g.tags[st.name] || g.ids.length < st.minShots) return;
+          g.done[st.name] = true;
           const at = new Date(g.t * 1000);
-          if (storiesTask.period === 'none' || used_(storiesTask, member(), logRows, tz, at) < storiesTask.limit) {
-            write(at, member(), storiesTask, service + ' album=' + gk.slice(3));
+          if (st.period === 'none' || used_(st, member(), logRows, tz, at) < st.limit) {
+            write(at, member(), st, service + ' album=' + gk.slice(3) + (storiesTasks.length > 1 ? ' ' + st.name : ''));
           }
-        }
+        });
         props.setProperty(gk, JSON.stringify(g));
       }
     });
