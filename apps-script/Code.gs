@@ -48,7 +48,7 @@ const RULE_ROWS = [
   ['ДЗ к уроку — 20 💎. Сдай ДЗ в чат клуба с хэштегом урока, например #дз_урок6. ДЗ к прошлым урокам тоже засчитываются.'],
   ['Итоги недели — 10 💎. Хэштег #разбор, раз в неделю.'],
   ['Отчёт месяца — 10 💎. Хэштег #отчет_месяца, раз в месяц.'],
-  ['Эфир — 10 💎. Нажми «Эфир» в этом приложении во время эфира.'],
+  ['Эфир — 10 💎. Оля называет на эфире кодовое слово: нажми «Эфир» в этом приложении и впиши его.'],
   ['Рилс, пост или карусель — 2 💎 за каждую ссылку в ветке «Взаимный актив».'],
   ['Сторис — 2 💎 раз в день: отправь 5 или больше скринов сторис одним альбомом с хэштегом #сторис.'],
   ['Алмазы приходят сами в течение 5 минут. Если забыла хэштег, просто допиши его в сообщение.'],
@@ -57,7 +57,7 @@ const RULE_ROWS = [
   ['После окончания подписки алмазы хранятся 30 дней.'],
 ];
 
-const EFIR_SETTING = 'Эфир: когда работает кнопка (например 18.12 19:00-23:00, несколько через ;)';
+const EFIR_SETTING = 'Кодовое слово эфира (Оля называет на эфире; пусто = кнопка закрыта)';
 const SETTINGS_ROWS = [
   ['Тестовый режим (ДА / НЕТ)', 'ДА'],
   ['Кто видит приложение в тестовом режиме (Telegram ID через запятую)', ''],
@@ -240,7 +240,7 @@ function handle_(p) {
 
   const tz = ss.getSpreadsheetTimeZone();
   let result = null;
-  if (p.action === 'mark') result = mark_(ss, name, p.task || '', tz, settings);
+  if (p.action === 'mark') result = mark_(ss, name, p.task || '', tz, settings, p.code || '');
   if (p.action === 'redeem') result = redeem_(ss, name, p.reward || '', tz, settings);
   if (p.action === 'cancel') result = cancel_(ss, name, Number(p.row) || 0);
 
@@ -335,41 +335,28 @@ function used_(t, name, logRows, tz, when) {
 
 function taskStatus_(ss, name, logRows, tz, settings) {
   const now = new Date();
-  const win = efirWindow_(settings.efir, now, tz);
+  const open = codeNorm_(settings.efirCode) !== '';
   return readTasks_(ss).filter(function (t) { return t.how === 'button' && t.amount > 0; }).map(function (t) {
     const used = t.period === 'none' ? 0 : used_(t, name, logRows, tz, now);
     const done = t.period !== 'none' && used >= t.limit;
     return {
       name: t.name, amount: t.amount, period: t.period, limit: t.period === 'none' ? 0 : t.limit, used: used,
-      open: win.open, next: win.next,
-      available: !done && win.open,
+      open: open, code: true,
+      available: !done && open,
       done: done,
     };
   });
 }
 
-// Окно эфира из «Настроек»: «18.12 19:00-23:00» или «18.12.2026 19:00–23:00», несколько через «;».
-// Возвращает { open: сейчас идёт эфир, next: ближайший эфир текстом «18.12 в 19:00» или '' }.
-function efirWindow_(text, now, tz) {
-  const nowKey = Utilities.formatDate(now, tz, 'yyyyMMddHHmm');
-  const year = Number(nowKey.slice(0, 4));
-  const pad = function (x) { return ('0' + x).slice(-2); };
-  const re = /(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\s*(?:в\s*)?(\d{1,2})[:.](\d{2})\s*[-–—]\s*(\d{1,2})[:.](\d{2})/g;
-  let m, open = false, next = null;
-  while ((m = re.exec(String(text || '')))) {
-    let y = m[3] ? Number(m[3]) : year;
-    if (y < 100) y += 2000;
-    const day = y + pad(m[2]) + pad(m[1]);
-    const from = day + pad(m[4]) + m[5];
-    const to = day + pad(m[6]) + m[7];
-    if (nowKey >= from && nowKey < to) open = true;
-    if (from > nowKey && (!next || from < next.key)) next = { key: from, text: pad(m[1]) + '.' + pad(m[2]) + ' в ' + pad(m[4]) + ':' + m[5] };
-  }
-  return { open: open, next: next ? next.text : '' };
+// Кодовое слово сравнивается без пробелов, знаков и регистра: «В эфире 2» = «вэфире2»
+function codeNorm_(s) {
+  return norm_(s).replace(/[^0-9a-zа-я]/g, '');
 }
 
-function mark_(ss, name, taskName, tz, settings) {
-  if (!efirWindow_(settings.efir, new Date(), tz).open) return { ok: false, reason: 'closed' };
+function mark_(ss, name, taskName, tz, settings, code) {
+  const need = codeNorm_(settings.efirCode);
+  if (!need) return { ok: false, reason: 'closed' };
+  if (codeNorm_(code) !== need) return { ok: false, reason: 'bad_code' };
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -794,7 +781,7 @@ function readSettings_(ss) {
     reelsThread: get('Ветка с рилсами') || 'Взаимный актив',
     olya: get('Ник Оли'),
     support: get('Поддержка') || 'https://t.me/kuratorbeautyrosta',
-    efir: get('Эфир'),
+    efirCode: get('Кодовое слово эфира'),
   };
 }
 

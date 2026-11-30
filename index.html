@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Мои алмазы</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="config.js?v=5"></script>
+<script src="config.js?v=6"></script>
 <style>
 :root{
   --bg:#eef1f6; --card:#ffffff; --fg:#17202e; --muted:#667085; --line:#e2e6ee;
@@ -55,6 +55,12 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
 .task[disabled] .tn{color:var(--muted)}
 .task[disabled] .ta{color:var(--muted)}
 .rbtn{margin-top:4px;font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 12px;background:var(--gem);color:#fff;cursor:pointer}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal .box{background:var(--card);border-radius:16px;padding:16px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px}
+.modal input{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.modal .btns{display:flex;gap:8px}
+.modal .btns button{flex:1;font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 12px;cursor:pointer}
+.modal .go{background:var(--gem);color:#fff} .modal .no{background:var(--line);color:var(--fg)}
 .rbtn[disabled]{background:var(--line);color:var(--muted);cursor:default}
 .pend{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px}
 .pend button{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:9px;padding:6px 10px;cursor:pointer;white-space:nowrap}
@@ -108,7 +114,33 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
     try { if (/^https:\/\/t\.me\//.test(url) && tg.openTelegramLink) { tg.openTelegramLink(url); return; } } catch(e){}
     try { tg.openLink(url); } catch(e){ location.href = url; }
   }
-  function mark(name, amount){
+  function askCode(name, amount){
+    var m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="box"><b>' + esc(name) + ' · +' + amount + ' 💎</b>' +
+      '<div class="desc">Впиши кодовое слово, которое Оля назвала на эфире.</div>' +
+      '<input id="code" autocomplete="off" autocapitalize="off" placeholder="Кодовое слово">' +
+      '<div class="btns"><button class="no">Отмена</button><button class="go">Отметить</button></div></div>';
+    document.body.appendChild(m);
+    var inp = m.querySelector('#code'); setTimeout(function(){ inp.focus(); }, 50);
+    var close = function(){ m.remove(); };
+    var send = function(){
+      var c = inp.value.trim(); if (!c) { inp.focus(); return; }
+      close();
+      act('&action=mark&task=' + encodeURIComponent(name) + '&code=' + encodeURIComponent(c), function(d){
+        var r = d.result || {};
+        if (r.ok) { toast('Принято! +' + r.amount + ' 💎'); haptic(); }
+        else if (r.reason === 'bad_code') toast('Неверное кодовое слово. Проверь и попробуй ещё раз');
+        else if (r.reason === 'closed') toast('Кнопка откроется во время эфира');
+        else toast('Уже отмечено');
+      });
+    };
+    m.querySelector('.no').onclick = close;
+    m.querySelector('.go').onclick = send;
+    inp.onkeydown = function(e){ if (e.key === 'Enter') send(); };
+    m.onclick = function(e){ if (e.target === m) close(); };
+  }
+  function mark(name, amount, needCode){
+    if (needCode) { askCode(name, amount); return; }
     confirmBox('Отметить «' + name + '»? +' + amount + ' 💎', function(ok){
       if (!ok) return;
       act('&action=mark&task=' + encodeURIComponent(name), function(d){
@@ -177,7 +209,8 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
       h += '<div class="card"><h2>Отметить</h2><div id="tasks">';
       d.tasks.forEach(function(t, i){
         var note = t.done ? (t.period === 'once' ? '✓ уже засчитано' : '✓ засчитано' + PER[t.period])
-          : t.open === false ? (t.next ? 'кнопка откроется ' + t.next : 'кнопка работает только во время эфира')
+          : t.open === false ? 'кнопка откроется во время эфира'
+          : t.code ? 'нажми и впиши кодовое слово с эфира'
           : t.period === 'none' ? 'за каждый'
           : (t.limit > 1 ? 'можно ещё ' + (t.limit - t.used) + PER[t.period] : (t.period === 'once' ? 'засчитывается один раз' : 'один раз' + PER[t.period]));
         h += '<button class="task" data-i="' + i + '"' + (t.available ? '' : ' disabled') + '>' +
@@ -224,7 +257,7 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
     root.onclick = function(e){
       var b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.id === 'sup') { openLink(d.support); return; }
-      if (b.hasAttribute('data-i')) { var t = d.tasks[Number(b.getAttribute('data-i'))]; mark(t.name, t.amount); return; }
+      if (b.hasAttribute('data-i')) { var t = d.tasks[Number(b.getAttribute('data-i'))]; mark(t.name, t.amount, t.code); return; }
       if (b.hasAttribute('data-r')) { redeem(d.rewards[Number(b.getAttribute('data-r'))]); return; }
       if (b.hasAttribute('data-cancel')) {
         var row = Number(b.getAttribute('data-cancel'));
