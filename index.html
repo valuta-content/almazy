@@ -61,6 +61,9 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-si
 .modal .btns{display:flex;gap:8px}
 .modal .btns button{flex:1;font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 12px;cursor:pointer}
 .modal .go{background:var(--gem);color:#fff} .modal .no{background:var(--line);color:var(--fg)}
+.warn{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.35);color:var(--fg);border-radius:12px;padding:10px 12px;font-size:14px}
+.warn b{color:var(--minus)}
+.final{font-size:12px;color:var(--minus)}
 details.fold>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
 details.fold>summary::-webkit-details-marker{display:none}
 .chev{flex:none;width:34px;height:34px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center}
@@ -164,12 +167,21 @@ details.card.fold[open]>summary{margin-bottom:10px}
     });
   }
   var WHY = { balance:'Не хватает алмазов', no_slots:'Все места в этом месяце заняты', already:'Эту награду ты уже брала в этом месяце', got:'Эта награда у тебя уже есть' };
+  var FINAL = 'После обмена отменить его, вернуть алмазы или поменять урок на другую награду нельзя.';
+  function askFinal(r, go){
+    var m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="box"><b>Обменять ' + r.price + ' 💎 на «' + esc(r.name) + '»?</b>' +
+      '<div class="warn"><b>⚠️ Важно:</b> обмен на урок окончательный. Алмазы спишутся сразу. ' + FINAL + '</div>' +
+      '<div class="desc">Сразу после обмена откроется чат с готовым сообщением. Обязательно нажми «Отправить», и тебе откроют урок.</div>' +
+      '<div class="btns"><button class="no">Отмена</button><button class="go">Да, обменять</button></div></div>';
+    document.body.appendChild(m);
+    var close = function(){ m.remove(); };
+    m.querySelector('.no').onclick = close;
+    m.querySelector('.go').onclick = function(){ close(); go(); };
+    m.onclick = function(e){ if (e.target === m) close(); };
+  }
   function redeem(r){
-    var q = r.instant
-      ? 'Обменять ' + r.price + ' 💎 на «' + r.name + '»?\n\nСразу после обмена откроется чат с готовым сообщением. Обязательно нажми «Отправить», и урок пришлют тебе в личные. Этот обмен отменить нельзя.'
-      : 'Обменять ' + r.price + ' 💎 на «' + r.name + '»?\n\nСразу откроется чат с Олей с готовым сообщением. Обязательно нажми «Отправить», иначе Оля не узнает о заявке. Отменить можно в течение 24 часов.';
-    confirmBox(q, function(ok){
-      if (!ok) return;
+    var run = function(){
       act('&action=redeem&reward=' + encodeURIComponent(r.name), function(d){
         var x = d.result || {};
         if (!x.ok) { toast(WHY[x.reason] || 'Не получилось. Попробуй ещё раз.'); return; }
@@ -184,6 +196,10 @@ details.card.fold[open]>summary{margin-bottom:10px}
           toast('Готово! −' + x.price + ' 💎. Напиши Оле, что обменяла алмазы.');
         }
       });
+    };
+    if (r.instant) { askFinal(r, run); return; }
+    confirmBox('Обменять ' + r.price + ' 💎 на «' + r.name + '»?\n\nСразу откроется чат с Олей с готовым сообщением. Обязательно нажми «Отправить», иначе Оля не узнает о заявке. Отменить можно в течение 24 часов.', function(ok){
+      if (ok) run();
     });
   }
   function cancel(h){
@@ -256,7 +272,7 @@ details.card.fold[open]>summary{margin-bottom:10px}
         var line = state === 'can' ? '<button class="rbtn" data-r="' + i + '">Обменять</button>'
           : state === 'no_slots' ? '<div class="state wait">Все места в этом месяце заняты</div>'
           : state === 'already' ? '<div class="state ok">✓ Уже взяла в этом месяце</div>'
-          : state === 'got' ? '<div class="state ok">✓ Уже у тебя</div>'
+          : state === 'got' ? '<div class="state ok">✓ Уже у тебя</div>' + (r.instant ? '<div class="final">Обмен окончательный: ' + FINAL.charAt(0).toLowerCase() + FINAL.slice(1) + '</div>' : '')
           : state === 'soon' ? '<div class="state wait">Обмен откроется после запуска</div>'
           : '<div class="state wait">Осталось ' + (r.price - d.balance) + ' 💎</div>';
         h += '<div class="reward"><div class="top"><span class="name">' + esc(r.name) + '</span><span class="price">' + r.price + ' 💎</span></div>' +
