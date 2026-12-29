@@ -172,7 +172,8 @@ details.card.fold[open]>summary{margin-bottom:10px}
     var m = document.createElement('div'); m.className = 'modal';
     m.innerHTML = '<div class="box"><b>Обменять ' + r.price + ' 💎 на «' + esc(r.name) + '»?</b>' +
       '<div class="warn"><b>⚠️ Важно:</b> обмен на урок окончательный. Алмазы спишутся сразу. ' + FINAL + '</div>' +
-      '<div class="desc">Сразу после обмена откроется чат с готовым сообщением. Обязательно нажми «Отправить», и тебе откроют урок.</div>' +
+      '<div class="desc">' + (r.auto ? 'Сразу после обмена откроется бот клуба. Нажми внизу «Запустить» (Start), и урок откроется в приложении в разделе «Уроки».'
+        : 'Сразу после обмена откроется чат с готовым сообщением. Обязательно нажми «Отправить», и тебе откроют урок.') + '</div>' +
       '<div class="btns"><button class="no">Отмена</button><button class="go">Да, обменять</button></div></div>';
     document.body.appendChild(m);
     var close = function(){ m.remove(); };
@@ -187,7 +188,7 @@ details.card.fold[open]>summary{margin-bottom:10px}
         if (!x.ok) { toast(WHY[x.reason] || 'Не получилось. Попробуй ещё раз.'); return; }
         haptic();
         if (x.instant) {
-          toast('Готово! −' + x.price + ' 💎. Отправь сообщение в открывшемся чате');
+          toast('Готово! −' + x.price + ' 💎. ' + (x.auto ? 'Нажми «Запустить» в открывшемся боте' : 'Отправь сообщение в открывшемся чате'));
           openLink(x.link);
         } else if (x.link) {
           toast('Готово! −' + x.price + ' 💎. Отправь Оле сообщение');
@@ -272,7 +273,7 @@ details.card.fold[open]>summary{margin-bottom:10px}
         var line = state === 'can' ? '<button class="rbtn" data-r="' + i + '">Обменять</button>'
           : state === 'no_slots' ? '<div class="state wait">Все места в этом месяце заняты</div>'
           : state === 'already' ? '<div class="state ok">✓ Уже взяла в этом месяце</div>'
-          : state === 'got' ? '<div class="state ok">✓ Уже у тебя</div>' + (r.instant ? '<div class="final">Обмен окончательный: ' + FINAL.charAt(0).toLowerCase() + FINAL.slice(1) + '</div>' : '')
+          : state === 'got' ? '<div class="state ok">✓ Уже у тебя</div>' + (r.link ? '<button class="rbtn" data-open="' + i + '">Открыть урок</button><div class="desc">Откроется бот клуба: нажми «Запустить». Если уже нажимала, урок лежит в приложении в разделе «Уроки».</div>' : '') + (r.instant ? '<div class="final">Обмен окончательный: ' + FINAL.charAt(0).toLowerCase() + FINAL.slice(1) + '</div>' : '')
           : state === 'soon' ? '<div class="state wait">Обмен откроется после запуска</div>'
           : '<div class="state wait">Осталось ' + (r.price - d.balance) + ' 💎</div>';
         h += '<div class="reward"><div class="top"><span class="name">' + esc(r.name) + '</span><span class="price">' + r.price + ' 💎</span></div>' +
@@ -310,6 +311,7 @@ details.card.fold[open]>summary{margin-bottom:10px}
       var b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.id === 'sup') { openLink(d.support); return; }
       if (b.hasAttribute('data-i')) { var t = d.tasks[Number(b.getAttribute('data-i'))]; mark(t.name, t.amount, t.code); return; }
+      if (b.hasAttribute('data-open')) { openLink(d.rewards[Number(b.getAttribute('data-open'))].link); return; }
       if (b.hasAttribute('data-r')) { redeem(d.rewards[Number(b.getAttribute('data-r'))]); return; }
       if (b.hasAttribute('data-cancel')) {
         var row = Number(b.getAttribute('data-cancel'));
