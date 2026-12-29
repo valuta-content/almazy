@@ -11,6 +11,7 @@ const SH = {
   rewards: 'Награды',
   rules: 'Правила',
   settings: 'Настройки',
+  links: 'Ссылки урока',
 };
 
 const LOG_HEADER = ['Дата', 'Участница', 'За что', 'Алмазы', 'Сумма вручную', 'Уточнение (видит участница)', 'Статус обмена (ЗАЯВКА / ОТМЕНА / ВЫПОЛНЕНО)', 'Служебное (не трогать)'];
@@ -451,14 +452,27 @@ function redeemCounts_(logRows, rewardName, name, tz, now) {
   return { all: all, mine: mine, ever: ever };
 }
 
+// Одноразовые ссылки Zenedu, лист «Ссылки урока»: Награда | Ссылка | Кому выдана | Когда.
+// Каждая ссылка открывает урок одному человеку. Кончились ссылки — работает запасная из «Наград» (чат с Миланой).
+function readLinks_(ss) {
+  if (!ss.getSheetByName(SH.links)) return [];
+  return values_(ss, SH.links, 4).map(function (r, i) {
+    return { row: i + 2, reward: String(r[0]).trim(), url: String(r[1]).trim(), who: String(r[2]).trim() };
+  }).filter(function (x) { return x.reward && x.url; });
+}
+
 function rewardStatus_(ss, name, logRows, tz, now, balance) {
+  const links = readLinks_(ss);
   return readRewards_(ss).map(function (w) {
     const c = redeemCounts_(logRows, w.name, name, tz, now);
     const noSlots = w.slots > 0 && c.all >= w.slots;
     const got = w.once && c.ever > 0;
     const already = w.perPerson > 0 && c.mine >= w.perPerson;
+    const own = links.filter(function (x) { return x.reward === w.name && x.who === name; })[0];
     return {
       name: w.name, price: w.price, desc: w.desc, instant: !!w.link,
+      auto: links.some(function (x) { return x.reward === w.name && !x.who; }),
+      link: got && own ? own.url : '',
       state: got ? 'got' : already ? 'already' : noSlots ? 'no_slots' : balance >= w.price ? 'can' : 'need',
     };
   });
@@ -479,6 +493,8 @@ function redeem_(ss, name, rewardName, tz, settings) {
     if (w.perPerson > 0 && c.mine >= w.perPerson) return { ok: false, reason: 'already' };
     if (w.slots > 0 && c.all >= w.slots) return { ok: false, reason: 'no_slots' };
     if (balance < w.price) return { ok: false, reason: 'balance' };
+    const free = w.link ? readLinks_(ss).filter(function (x) { return x.reward === w.name && !x.who; })[0] : null;
+    if (free) ss.getSheetByName(SH.links).getRange(free.row, 3, 1, 2).setValues([[name, now]]);
     const log = ss.getSheetByName(SH.log);
     const row = logRows.length + 2;
     log.getRange(row, 1, 1, 3).setValues([[now, name, 'Обмен: ' + w.name]]);
@@ -486,7 +502,7 @@ function redeem_(ss, name, rewardName, tz, settings) {
     // Награда со ссылкой (урок) выдаётся сразу: статус ВЫПОЛНЕНО, отменить нельзя
     log.getRange(row, 7).setValue(w.link ? 'ВЫПОЛНЕНО' : 'ЗАЯВКА');
     SpreadsheetApp.flush();
-    if (w.link) return { ok: true, reward: w.name, price: w.price, link: w.link, instant: true };
+    if (w.link) return { ok: true, reward: w.name, price: w.price, link: free ? free.url : w.link, instant: true, auto: !!free };
     const text = 'Привет! Я обменяла ' + w.price + ' 💎 на «' + w.name + '» в «Моих алмазах».';
     const nick = settings.olya.replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '').trim();
     return {
