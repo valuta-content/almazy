@@ -273,7 +273,7 @@ details.card.fold[open]>summary{margin-bottom:10px}
         var line = state === 'can' ? '<button class="rbtn" data-r="' + i + '">Обменять</button>'
           : state === 'no_slots' ? '<div class="state wait">Все места в этом месяце заняты</div>'
           : state === 'already' ? '<div class="state ok">✓ Уже взяла в этом месяце</div>'
-          : state === 'got' ? '<div class="state ok">✓ Уже у тебя</div>' + (r.link ? '<button class="rbtn" data-open="' + i + '">Открыть урок</button><div class="desc">Откроется бот клуба: нажми «Запустить». Если уже нажимала, урок лежит в приложении в разделе «Уроки».</div>' : '') + (r.instant ? '<div class="final">Обмен окончательный: ' + FINAL.charAt(0).toLowerCase() + FINAL.slice(1) + '</div>' : '')
+          : state === 'got' ? '<div class="state ok">✓ Уже у тебя</div>' + (r.link ? '<div class="desc">Урок лежит в боте клуба: приложение → «Уроки» → «Бонус за алмазы». Если его там нет, нажми кнопку ниже и в боте «Запустить».</div><button class="rbtn" data-open="' + i + '">Урока нет, открыть</button>' : '') + (r.instant ? '<div class="final">Обмен окончательный: ' + FINAL.charAt(0).toLowerCase() + FINAL.slice(1) + '</div>' : '')
           : state === 'soon' ? '<div class="state wait">Обмен откроется после запуска</div>'
           : '<div class="state wait">Осталось ' + (r.price - d.balance) + ' 💎</div>';
         h += '<div class="reward"><div class="top"><span class="name">' + esc(r.name) + '</span><span class="price">' + r.price + ' 💎</span></div>' +
