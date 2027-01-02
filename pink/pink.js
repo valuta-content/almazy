@@ -12,7 +12,7 @@
       '.ptabs button[aria-selected=true][data-tab=blue]{background:#2563eb;color:#fff}.ptabs button[aria-selected=true][data-tab=pink]{background:#db2777;color:#fff}' +
       '.ptabs [data-tab=blue]{border-color:#2563eb}.ptabs [data-tab=pink]{border-color:#db2777}' +
       '.pk .lnk{background:var(--soft);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}.pk .lnk .g{color:var(--accent);font-weight:700;white-space:nowrap}' +
-      '.pk .two{display:flex;gap:8px}.pk .two button{flex:1;margin:0}.pk .rbtn{background:#db2777;min-height:44px}.pk .ghost{background:transparent;color:var(--fg);border:1px solid #db2777}.pk .rbtn[disabled]{background:var(--line)}' +
+      '.pk .imp{border:1px solid #db2777;border-radius:12px;padding:12px;font-size:14px;display:flex;flex-direction:column;gap:8px}.pk .two{display:flex;gap:8px}.pk .two button{flex:1;margin:0}.pk .rbtn{background:#db2777;min-height:44px}.pk .ghost{background:transparent;color:var(--fg);border:1px solid #db2777}.pk .rbtn[disabled]{background:var(--line)}' +
       '.pk .dots{display:flex;gap:6px}.pk .dots i{flex:1;height:8px;border-radius:4px;background:var(--line)}.pk .dots i.on{background:#db2777}.pk .sup{width:100%}';
     document.head.appendChild(css);
     var GEM = '<span class="pg">💎</span>';
@@ -23,7 +23,7 @@
     function toast(t){ var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(function(){ e.remove(); }, 2600); }
     function go(url){ try { if (/^https:\/\/t\.me\//.test(url) && tg.openTelegramLink) return tg.openTelegramLink(url); } catch(e){} try { tg.openLink(url); } catch(e){ location.href = url; } }
     function copy(t){
-      var old = function(){ var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch(e){} a.remove(); toast(ok ? 'Ссылка скопирована' : 'Не получилось скопировать. Нажми «Отправить в Telegram»'); };
+      var old = function(){ var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch(e){} a.remove(); toast(ok ? 'Ссылка скопирована' : 'Не получилось скопировать. Попробуй ещё раз'); };
       try { navigator.clipboard.writeText(t).then(function(){ toast('Ссылка скопирована'); }, old); } catch(e){ old(); }
     }
     var WHY = { pastdue:'Оплата клуба не прошла. Обмен откроется, когда она пройдёт', charge_soon:'Оплата клуба меньше чем через сутки. Обменяй после неё', no_sub:'Обмен работает, пока открыт клуб',
@@ -31,7 +31,7 @@
 
     function link(kind, title, sub, plus, url){
       return '<div class="lnk"><div class="top"><b>' + title + '</b><span class="g">+' + plus + ' ' + GEM + '</span></div><div class="desc">' + sub + '</div>' +
-        (url ? '<button class="rbtn" style="margin:0" data-pk="share" data-v="' + kind + '">Отправить подруге в Telegram</button><button class="rbtn ghost" style="margin:0" data-pk="copy" data-v="' + kind + '">Скопировать ссылку</button>' : '<div class="state wait">Ссылка появится скоро</div>') + '</div>';
+        (url ? '<button class="rbtn" style="margin:0" data-pk="copy" data-v="' + kind + '">Скопировать ссылку</button>' : '<div class="state wait">Ссылка появится скоро</div>') + '</div>';
     }
     function fold(k, title, body){ return '<details class="card fold" data-k="' + k + '"' + (open[k] ? ' open' : '') + '><summary><h2>' + title + '</h2><span class="chev"></span></summary>' + body + '</details>'; }
     function html(v){
@@ -41,7 +41,8 @@
       h += '<div class="card"><h2>Позвать подругу</h2><div><div class="top" style="margin-bottom:6px"><span>Пришли по твоей ссылке</span><b>' + v.friends + ' из ' + v.max + '</b></div><div class="dots">' + dots + '</div></div>';
       if (v.friends >= v.max) h += '<div>Ты привела всех ' + v.max + ' подруг. Спасибо! 🤍</div>';
       else h += link('trial', 'Пробная неделя', 'Подруга попробует клуб 7 дней за 4,99 €', 5, v.links.trial) + link('club', 'Сразу в клуб', 'Если подруга готова на месяц или 3 месяца', 15, v.links.club) +
-        '<div class="desc">Нажми «Отправить», выбери подругу в Telegram, и ей уйдёт сообщение с твоей ссылкой. Для Instagram или WhatsApp ссылку можно скопировать.</div>';
+        '<div class="imp"><b>⚠️ Важно: когда приходят алмазы</b><ul><li>Только после <b>оплаты</b>. Если подруга просто открыла ссылку, алмазов не будет.</li><li>Ссылка не сгорает. Передумала и решила позже? Пусть снова откроет <b>твою ссылку</b> и оплатит с неё.</li>' +
+        '<li>Оплатила через сайт, рекламу или чужую ссылку: не засчитается.</li><li>Подруга сейчас уже в клубе или на пробной: не засчитается.</li><li>В момент её оплаты у тебя должен быть открыт клуб.</li></ul></div>';
       h += '</div><div class="card"><h2>Обменять на дни</h2>';
       if (v.block) h += '<div class="state wait">' + WHY[v.block] + '</div>';
       else if (!packs.length) h += '<div class="desc">Обмен откроется, когда накопишь ' + v.packs[0].days + ' розовых.</div>';
@@ -54,7 +55,7 @@
       if (v.history.length) { var r = '';
         v.history.forEach(function(x){ r += '<div class="row"><span class="t">' + esc(x.title) + '<br><span class="desc">' + day(x.date) + '</span></span><span class="v ' + (x.amount < 0 ? 'm' : 'p') + '">' + (x.amount < 0 ? '−' : '+') + Math.abs(x.amount) + '</span></div>'; });
         h += fold('hist', 'За что начислено <span class="cnt">· ' + v.history.length + '</span>', r); }
-      h += fold('help', 'Вопросы по алмазам', '<div class="desc" style="margin-bottom:8px">Напиши в поддержку, если:</div><ul><li>подруга оплатила по твоей ссылке, а через час алмазов нет;</li><li>обменяла алмазы, а дата оплаты не сдвинулась;</li><li>не прошла карта и нужно больше 7 дней;</li><li>ссылка не открывается.</li></ul><div class="desc" style="margin-top:8px">Сразу пришли имя подруги и скрин оплаты.</div>');
+      h += fold('help', 'Вопросы по алмазам', '<div class="desc" style="margin-bottom:8px">Напиши в поддержку, если:</div><ul><li>подруга оплатила по твоей ссылке, а через час алмазов нет (сначала проверь блок «Важно»);</li><li>обменяла алмазы, а дата оплаты не сдвинулась;</li><li>не прошла карта и нужно больше 7 дней;</li><li>ссылка не открывается.</li></ul><div class="desc" style="margin-top:8px">Сразу пришли имя подруги и скрин оплаты.</div>');
       if (v.support) h += '<button class="sup" data-pk="help">💬 Поддержка: задать вопрос</button>';
       return h;
     }
@@ -98,7 +99,6 @@
     function click(e){
       var b = e.target.closest('button'); if (!b || b.disabled) return; var a = b.getAttribute('data-pk'), v = b.getAttribute('data-v');
       if (a === 'copy') copy(view.links[v]);
-      if (a === 'share') go('https://t.me/share/url?url=' + encodeURIComponent(view.links[v]) + '&text=' + encodeURIComponent(v === 'trial' ? 'Я сейчас в клубе «Валюта контента». Попробуй неделю за 4,99 € 🤍' : 'Я сейчас в клубе «Валюта контента». Присоединяйся 🤍'));
       if (a === 'redeem') redeem(Number(v));
       if (a === 'help') go(view.support);
       if (a === 'last') go(view.last.link);
