@@ -9,10 +9,11 @@ const PINK = {
   KEEP_DAYS: 7,                     // сколько храним розовые, если не прошла карта
   LINKS_LOW: 5,                     // меньше стольких ссылок одного вида: пора пополнить
   OFFERS: { 35699: 'trial', 34544: 'full', 34587: 'full' }, // на эти тарифы ведут личные ссылки
+  TERM: { 35699: 7, 34544: 31, 34587: 92, 36449: 31, 36450: 31, 36462: 31 }, // на сколько дней открывает клуб первая оплата
   DAY: 86400000,
 };
 
-function pinkEmpty_() { return { members: [], friends: [], ledger: [], seen: [], links: [], events: [] }; }
+function pinkEmpty_() { return { members: [], friends: [], ledger: [], access: [], links: [], events: [] }; }
 function pinkId_(x) { return String(x === null || x === undefined ? '' : x).trim(); }
 
 function pinkMember_(s, id) { return s.members.filter(function (m) { return pinkId_(m.id) === pinkId_(id); })[0] || null; }
@@ -29,6 +30,18 @@ function pinkBalance_(s, id) {
 function pinkFriends_(s, id) {
   return s.friends.filter(function (f) { return pinkId_(f.inviter) === pinkId_(id) && f.status === 'НАЧИСЛЕНО'; });
 }
+function pinkAccess_(s, id) { return s.access.filter(function (a) { return pinkId_(a.id) === pinkId_(id); })[0] || null; }
+// Девочка сейчас в клубе или на пробной. Бывшая, у которой доступ закончился, сюда не попадает.
+function pinkHereNow_(s, id, now) {
+  const a = pinkAccess_(s, id);
+  return !!(a && a.until > now) || pinkActive_(pinkMember_(s, id), now);
+}
+function pinkOpen_(s, o, buyer, now) {
+  const days = o.type === 'subscription_renew' && PINK.OFFERS[o.offer_id] === 'trial' ? 31 : PINK.TERM[o.offer_id] || 31;
+  let a = pinkAccess_(s, buyer);
+  if (!a) { a = { id: buyer, until: 0 }; s.access.push(a); } else a.dirty = true;
+  a.until = Math.max(a.until || 0, now + days * PINK.DAY);
+}
 function pinkActive_(m, now) { return !!m && m.status === 'АКТИВНА' && (!m.until || m.until > now); }
 
 /**
@@ -39,16 +52,17 @@ function pinkOrder_(s, o, now) {
   const uuid = pinkId_(o && o.uuid);
   const buyer = pinkId_(o && o.subscriber && o.subscriber.user_id);
   if (!uuid) return { result: 'НЕТ НОМЕРА ЗАКАЗА' };
-  if (o.status === 'refunded') return pinkRefund_(s, uuid, now);
+  if (o.status === 'refunded') return pinkRefund_(s, o, now);
   if (o.status !== 'paid') return { result: 'НЕ ОПЛАЧЕН' };
   if (s.events.some(function (e) { return e.key === uuid + ':paid'; })) return { result: 'УЖЕ ОБРАБОТАН' };
   // Покупка без Telegram ID: не запоминаем как обработанную, чтобы её разобрали вручную
   if (!buyer) return { result: 'НЕТ TELEGRAM ID' };
 
-  const wasHere = s.seen.indexOf(buyer) >= 0;
+  const hereNow = pinkHereNow_(s, buyer, now);
+  const gifted = s.friends.some(function (f) { return pinkId_(f.id) === buyer && (f.status === 'НАЧИСЛЕНО' || f.status === 'ВОЗВРАТ'); });
   const finish = function (result, extra) {
     s.events.push({ key: uuid + ':paid', date: now, result: result });
-    if (!wasHere) s.seen.push(buyer);
+    if (result !== 'БЕСПЛАТНЫЙ ДОСТУП') pinkOpen_(s, o, buyer, now);
     return Object.assign({ result: result }, extra || {});
   };
 
@@ -65,7 +79,8 @@ function pinkOrder_(s, o, now) {
   const no = function (why) { row.status = why; s.friends.push(row); return finish(why, { inviter: inviter.id }); };
   if (!kind) return no('ДРУГОЙ ТАРИФ');
   if (buyer === pinkId_(inviter.id)) return no('САМА СЕБЕ');
-  if (wasHere) return no('УЖЕ БЫЛА В КЛУБЕ');
+  if (gifted) return no('ПОДАРОК ЗА НЕЁ УЖЕ БЫЛ');
+  if (hereNow) return no('СЕЙЧАС В КЛУБЕ');
   if (!pinkActive_(inviter, now)) return no('У ПРИГЛАСИВШЕЙ НЕТ ПОДПИСКИ');
   if (pinkFriends_(s, inviter.id).length >= PINK.MAX_FRIENDS) return no('ЛИМИТ 5 ПОДРУГ');
 
@@ -76,8 +91,9 @@ function pinkOrder_(s, o, now) {
   return finish('НАЧИСЛЕНО', { inviter: inviter.id, amount: row.amount });
 }
 
-// Подруге вернули деньги: снимаем не больше, чем осталось на балансе. Место в лимите освобождается.
-function pinkRefund_(s, uuid, now) {
+// Вернули деньги. За пробную алмазы остаются. За вступление сразу в клуб снимаем не больше, чем осталось на балансе.
+function pinkRefund_(s, o, now) {
+  const uuid = pinkId_(o.uuid);
   const key = uuid + ':refund';
   if (s.events.some(function (e) { return e.key === key; })) return { result: 'УЖЕ ОБРАБОТАН' };
   s.events.push({ key: key, date: now, result: 'ВОЗВРАТ' });
@@ -85,6 +101,7 @@ function pinkRefund_(s, uuid, now) {
   if (!s.events.some(function (e) { return e.key === uuid + ':paid'; })) s.events.push({ key: uuid + ':paid', date: now, result: 'ВОЗВРАТ РАНЬШЕ ОПЛАТЫ' });
   const f = s.friends.filter(function (x) { return x.order === uuid && x.status === 'НАЧИСЛЕНО'; })[0];
   if (!f) return { result: 'ВОЗВРАТ БЕЗ БОНУСА' };
+  if (f.kind === 'trial') return { result: 'ВОЗВРАТ ПРОБНОЙ, АЛМАЗЫ ОСТАЮТСЯ', taken: 0 };
   f.status = 'ВОЗВРАТ'; f.dirty = true;
   const take = Math.min(f.amount, Math.max(0, pinkBalance_(s, f.inviter)));
   if (take) s.ledger.push({ date: now, id: f.inviter, name: f.inviterName, title: f.name + ': оплату вернули', amount: -take, key: key });
@@ -142,7 +159,7 @@ function pinkView_(s, id, now) {
   if (!m || !m.code || m.status === 'НЕТ') return { ok: true, show: false };
   const mine = function (r) { return pinkId_(r.id) === pinkId_(id); };
   return {
-    ok: true, show: true,
+    ok: true, show: true, name: m.name,
     balance: pinkBalance_(s, id),
     friends: pinkFriends_(s, id).length, max: PINK.MAX_FRIENDS,
     until: m.until || null, block: pinkBlock_(m, now),

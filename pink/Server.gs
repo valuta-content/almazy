@@ -8,10 +8,11 @@ const PINK_SHEETS = {
   friends: ['Подруги', [['date', 'Дата', 1], ['id', 'Telegram ID подруги'], ['name', 'Подруга'], ['inviter', 'Telegram ID пригласившей'], ['inviterName', 'Кто привёл'], ['kind', 'Тариф'], ['amount', 'Алмазы', 2], ['order', 'Заказ'], ['status', 'Итог']]],
   ledger: ['Розовые', [['date', 'Дата', 1], ['id', 'Telegram ID'], ['name', 'Участница'], ['title', 'За что'], ['amount', 'Алмазы', 2], ['key', 'Служебное']]],
   links: ['Ссылки обмена', [['days', 'Дней', 2], ['url', 'Одноразовая ссылка'], ['who', 'Telegram ID'], ['name', 'Кому'], ['when', 'Когда', 1], ['key', 'Служебное']]],
+  access: ['Доступ сейчас', [['id', 'Telegram ID'], ['until', 'Клуб или пробная до', 1]]],
   events: ['Заказы', [['key', 'Заказ'], ['date', 'Дата', 1], ['result', 'Итог']]],
 };
-const PINK_SEEN = 'Уже были', PINK_RAW = 'Входящие', PINK_SET = 'Настройки';
-const PINK_SET_ROWS = [['Тестовый режим (ДА / НЕТ)', 'ДА'], ['Кто видит в тестовом режиме (Telegram ID через запятую)', '']];
+const PINK_RAW = 'Входящие', PINK_SET = 'Настройки';
+const PINK_SET_ROWS = [['Тестовый режим (ДА / НЕТ)', 'ДА'], ['Кто видит в тестовом режиме (Telegram ID через запятую)', ''], ['Ссылка на поддержку', 'https://t.me/kuratorbeautyrosta']];
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🩷 Розовые').addItem('1. Создать листы', 'pinkSetup').addItem('2. Ввести токен бота', 'pinkToken')
@@ -34,7 +35,6 @@ function pinkSetup() {
     const sh = ss.getSheetByName(PINK_SHEETS[k][0]);
     cols.forEach(function (c, i) { if (c[2]) sh.getRange(2, i + 1, sh.getMaxRows() - 1, 1).setNumberFormat(c[2] === 1 ? 'dd.MM.yyyy HH:mm' : '0'); });
   });
-  make(PINK_SEEN, ['Telegram ID']);
   make(PINK_RAW, ['Дата', 'Итог', 'Сообщение']);
   if (!ss.getSheetByName(PINK_SET)) { make(PINK_SET, ['Параметр', 'Значение']); ss.getSheetByName(PINK_SET).getRange(2, 1, PINK_SET_ROWS.length, 2).setValues(PINK_SET_ROWS); }
   const p = PropertiesService.getScriptProperties();
@@ -69,9 +69,6 @@ function pinkLoad_(ss) {
     });
     s.size[k] = s[k].length;
   });
-  s.seen = pinkRows_(ss, PINK_SEEN, 1).map(function (r) { return String(r[0]).trim(); }).filter(String);
-  s.size.seen = pinkRows_(ss, PINK_SEEN, 1).length;
-  s.seenStart = s.seen.length;
   return s;
 }
 // Дописываем новые строки и обновляем изменённые. Чужие строки не переписываем.
@@ -83,8 +80,6 @@ function pinkSave_(ss, s) {
     const add = s[k].slice(s.size[k]);
     if (add.length) sh.getRange(s.size[k] + 2, 1, add.length, cols.length).setValues(add.map(row));
   });
-  const seen = s.seen.slice(s.seenStart);
-  if (seen.length) ss.getSheetByName(PINK_SEEN).getRange(s.size.seen + 2, 1, seen.length, 1).setValues(seen.map(function (x) { return [x]; }));
   SpreadsheetApp.flush();
 }
 function pinkLocked_(fn) {
@@ -139,6 +134,7 @@ function pinkHandle_(p) {
   if (p.action === 'redeem') result = pinkLocked_(function (s) { return pinkRedeem_(s, user.id, p.days, String(p.nonce || '').slice(0, 40), Date.now()); });
   const v = pinkView_(pinkLoad_(ss), user.id, Date.now());
   v.result = result;
+  v.support = String((set[2] || [])[1] || '');
   return v;
 }
 function pinkDaily() { pinkLocked_(function (s) { return pinkBurn_(s, Date.now()); }); }
