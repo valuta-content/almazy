@@ -33,6 +33,7 @@ t('бесплатный доступ не считается оплатой', ()
 t('ждёт оплаты: ничего; потом оплатила: начислено', () => { const s = st(), o = ord(10, { status: 'pending' }); go(s, o); A.equal(bal(s), 0); o.status = 'paid'; go(s, o); A.equal(bal(s), 5); });
 t('оплата через сайт или рекламу никому не начисляется', () => { const s = st(); go(s, ord(10, { source_link: { code: 'site_trial' } })); go(s, ord(11, { source_link: null })); A.equal(bal(s), 0); });
 t('две девочки позвали одну: бонус той, по чьей ссылке оплата', () => { const s = st(); go(s, ord(10, { source_link: { code: 'ref_katya_t' } })); A.equal(bal(s, '2'), 5); A.equal(bal(s), 0); });
+t('15 подруг по одной ссылке: видно каждую, алмазы за первых пять', () => { const s = st(); for (let i = 0; i < 15; i++) go(s, ord(10 + i, { subscriber: { user_id: 10 + i, first_name: 'П' + i } })); const l = C.pinkView_(s, '1', T).list; A.equal(l.length, 15); A.equal(l.filter(f => f.amount).length, 5); A.equal(l[5].why, 'ЛИМИТ 5 ПОДРУГ'); A.equal(bal(s), 25); });
 t('шестая подруга не считается', () => { const s = st(); for (let i = 0; i < 5; i++) go(s, ord(10 + i)); A.equal(go(s, ord(20)), 'ЛИМИТ 5 ПОДРУГ'); A.equal(bal(s), 25); });
 t('у пригласившей закончилась подписка: бонуса нет', () => { const s = st(); s.members[0].status = 'НЕТ'; go(s, ord(10)); A.equal(bal(s), 0); });
 t('нет Telegram ID: не теряем, можно обработать позже', () => { const s = st(), o = ord(null); A.equal(go(s, o), 'НЕТ TELEGRAM ID'); o.subscriber.user_id = 10; A.equal(go(s, o), 'НАЧИСЛЕНО'); });

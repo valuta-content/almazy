@@ -153,6 +153,14 @@ function pinkBurn_(s, now) {
   return n;
 }
 
+// Подруги, которые оплатили по её ссылке, и почему кого-то не засчитали
+function pinkFriendList_(s, id) {
+  const mine = s.friends.filter(function (f) { return pinkId_(f.inviter) === pinkId_(id) && f.status !== 'САМА СЕБЕ'; });
+  const good = mine.filter(function (f) { return f.status === 'НАЧИСЛЕНО'; }).map(function (f) { return pinkId_(f.id); });
+  return mine.filter(function (f) { return f.status === 'НАЧИСЛЕНО' || good.indexOf(pinkId_(f.id)) < 0; })
+    .map(function (f) { return { name: f.name, date: f.date, kind: f.kind, amount: f.status === 'НАЧИСЛЕНО' ? f.amount : 0, why: f.status === 'НАЧИСЛЕНО' ? '' : f.status }; });
+}
+
 // Что видит участница
 function pinkView_(s, id, now) {
   const m = pinkMember_(s, id);
@@ -161,6 +169,7 @@ function pinkView_(s, id, now) {
   return {
     ok: true, show: true, name: m.name,
     balance: pinkBalance_(s, id),
+    list: pinkFriendList_(s, id),
     friends: pinkFriends_(s, id).length, max: PINK.MAX_FRIENDS,
     until: m.until || null, block: pinkBlock_(m, now),
     links: { trial: m.trial || '', club: m.club || '' },
